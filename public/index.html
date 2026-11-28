@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>doodling</title>
+  <meta name="theme-color" content="#3F48CC">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="doodling">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="wrap">
+    <div id="stage">
+      <!-- Marker strokes live on their own layer, under the pens. Each marker
+           stroke is opaque (in a washed-out color, see markerShade in app.js),
+           so coloring over a spot never gets darker. -->
+      <div id="hlGroup"><canvas id="hl"></canvas><canvas id="hlLive"></canvas></div>
+      <canvas id="pen"></canvas><canvas id="penLive"></canvas>
+    </div>
+
+    <div id="toolMenu" class="pop" hidden></div>
+    <div id="palette" class="pop" hidden></div>
+
+    <div id="menu" class="pop" hidden>
+      <button id="aboutBtn" class="about">kirk.is/doodling</button>
+      <button id="copyBtn"><svg class="i"><use href="icons.svg#copy"/></svg>Copy image</button>
+      <button id="saveBtn"><svg class="i"><use href="icons.svg#download"/></svg>Save image file</button>
+      <label><svg class="i"><use href="icons.svg#hand"/></svg>Fingers draw <input type="checkbox" id="fingerChk"></label>
+      <button id="clearBtn"><svg class="i"><use href="icons.svg#trash-2"/></svg>Clear page</button>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+
+  <footer id="bar">
+    <button id="toolBtn" aria-label="Tool and size">
+      <svg class="i"><use id="toolIcon" href="icons.svg#pen"/></svg>
+      <canvas id="toolPreview"></canvas>
+      <span id="previewIcon" hidden><svg class="i"><use href="icons.svg#mouse-pointer-click"/></svg></span>
+    </button>
+    <button id="colorBtn" aria-label="Color"><span class="chip"></span></button>
+    <span class="spacer"></span>
+    <button id="undoBtn" aria-label="Undo"><svg class="i"><use href="icons.svg#undo-2"/></svg></button>
+    <button id="redoBtn" aria-label="Redo"><svg class="i"><use href="icons.svg#redo-2"/></svg></button>
+    <span class="spacer"></span>
+    <button id="sendBtn" aria-label="Send" hidden><svg class="i"><use href="icons.svg#share"/></svg></button>
+    <button id="menuBtn" aria-label="More"><svg class="i"><use href="icons.svg#ellipsis"/></svg></button>
+  </footer>
+
+  <dialog id="about"><div class="inner">
+    <h2>kirk.is/doodling</h2>
+    <p>A simple drawing page for quick daily doodles, made for the iPad and Apple Pencil.</p>
+    <ul>
+      <li><b>Tool button</b> (lower left): pick pen, marker or eraser, and a size. The white box shows what you’ll get.</li>
+      <li><b>Marker</b> always goes under pen lines, and coloring over marker never makes it darker.</li>
+      <li><b>Eraser:</b> the dotted sizes rub out like a regular eraser. The pointer removes whole lines at a touch.</li>
+      <li><b>Color:</b> the 20 colors from MS Paint, plus the rainbow for any color at all. Colors you’ve drawn with are kept for next time.</li>
+      <li><b>Share</b> sends the drawing, cropped with a little margin, to Messages or anywhere else.</li>
+      <li>Once a Pencil touches the screen, fingers stop drawing, so a resting palm won’t either. Turn fingers back on in the ⋯ menu.</li>
+      <li>Your drawing is saved on this device only. Use <b>Add to Home Screen</b> for a full-screen app that works offline.</li>
+    </ul>
+    <p class="fine">Icons from <a href="https://lucide.dev">Lucide</a>. Made by Kirk at <a href="https://kirk.is/">kirk.is</a>.</p>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </div></dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
