@@ -214,7 +214,6 @@ body {
 }
 
 #menu .about .i { color: #3F48CC; }
-#menu .about .sub { font-weight: 400; color: #888; }
 /* Clear: red, the iOS convention for "this removes things" (it's undoable) */
 #menu .danger, #menu .danger .i { color: #d62828; }
 
