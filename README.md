@@ -62,7 +62,8 @@ art/      icon-doodle.png: the app icon's source drawing (black ink on white)
 public/   webroot (all static)
   index.html, style.css, app.js
   icons.svg             Lucide icons used in the UI (one <symbol> each)
-  sw.js                 service worker (offline, network-first)
+  sw.js                 service worker (offline, network-first, skips the HTTP cache)
+  .htaccess             Cache-Control: no-cache, so deploys show up right away (Apache)
   manifest.webmanifest, icon.svg + *.png
 bin/
   make-icon-svg.sh      rebuild public/icon.svg from art/icon-doodle.png (THICKEN=n to adjust)
