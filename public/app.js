@@ -74,16 +74,31 @@ for (const k in layers) ctx[k] = layers[k].getContext('2d');
 
 let rect = stage.getBoundingClientRect();
 
+// Stroke points are stored relative to the CENTER of the drawing area, so
+// rotating the screen keeps the drawing centered (same size; whatever doesn't
+// fit is cropped at the edges), and rotating back puts it exactly where it was.
+let cx = 0, cy = 0;
+let needsCentering = strokes.length > 0 && doc.origin !== 'center'; // pre-1.1 saves
+
 function resize() {
   rect = stage.getBoundingClientRect();
+  cx = rect.width / 2;
+  cy = rect.height / 2;
+  if (needsCentering) {
+    // Old drawings were stored from the top-left corner: move them once.
+    for (const s of strokes) s.pts = s.pts.map(([x, y]) => [round1(x - cx), round1(y - cy)]);
+    needsCentering = false;
+    save();
+  }
   const dpr = window.devicePixelRatio || 1;
   for (const k in layers) {
     layers[k].width = Math.round(rect.width * dpr);
     layers[k].height = Math.round(rect.height * dpr);
-    ctx[k].setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx[k].setTransform(dpr, 0, 0, dpr, cx * dpr, cy * dpr);
   }
   redrawAll();
   drawLive();
+  drawPreview(); // the bar's sample may have changed width
 }
 
 // ---- Drawing strokes -----------------------------------------------------
@@ -245,7 +260,7 @@ for (const t of ['touchstart', 'touchmove', 'touchend']) {
 }
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
-const pos = (e) => [round1(e.clientX - rect.left), round1(e.clientY - rect.top)];
+const pos = (e) => [round1(e.clientX - rect.left - cx), round1(e.clientY - rect.top - cy)];
 
 stage.addEventListener('pointerdown', (e) => {
   if (closePopovers()) return; // a tap outside a popover just closes it
@@ -495,7 +510,7 @@ function save() {
 function saveNow() {
   clearTimeout(saveTimer);
   try {
-    localStorage.setItem(LS_DOC, JSON.stringify({ strokes, tool, toolState }));
+    localStorage.setItem(LS_DOC, JSON.stringify({ origin: 'center', strokes, tool, toolState }));
   } catch (err) {
     toast('Couldn’t save on this device: ' + err.message);
   }
@@ -653,7 +668,7 @@ $('#toolBtn').addEventListener('click', () => {
 // The bar's sample of what the current tool would draw.
 function drawPreview() {
   const cv = $('#toolPreview');
-  const W = 72, H = 34, dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth || 72, H = 34, dpr = window.devicePixelRatio || 1; // narrower on phones
   cv.width = W * dpr;
   cv.height = H * dpr;
   const c = cv.getContext('2d');

@@ -7,7 +7,7 @@ It's a static page in plain HTML, CSS and JavaScript, with no framework, no buil
 no server code. Add it to the iPad home screen and it runs full-screen, like an app, and
 works offline.
 
-## What it does (v1.0, 2026-11-28)
+## What it does (v1.1, 2026-11-28)
 
 - **Tool button (lower left):** the current tool's icon plus a sample of what it would draw.
   Tapping it opens a menu with a row each for Pen, Marker and Eraser, five size dots per row,
@@ -34,6 +34,8 @@ works offline.
   The ⋯ menu also has Copy image and Save image file.
 - **About:** the top of the ⋯ menu ("kirk.is/doodling") opens a short how-to.
 - **Saved on this device** (localStorage), so closing the app or reloading keeps the drawing.
+- **Phones:** the bar's end buttons are pulled in from the rounded screen corners, and the
+  bar, palette and tool menu are a bit more compact.
 - **App-like:** a bottom bar in Paint's indigo, with popovers that open upward from it.
   Standalone mode when added to the home screen. No scrolling, zooming, text selection or
   long-press menus. Works offline (service worker).
@@ -45,6 +47,9 @@ works offline.
 - Light smoothing toward the pencil (`SMOOTHING`), then points closer than 1.5px are dropped.
 - Drawn as a Catmull-Rom curve, sampled every ~1.5px.
 - No pressure or speed effects. The pen tapers slightly at both ends (`PEN_TAPER`, `TAPER_MIN`).
+- Points are stored relative to the center of the drawing area, so rotating the screen keeps
+  the drawing centered at the same size (edges that don't fit are cropped) and rotating back
+  restores it exactly. Saves from before v1.1 (top-left origin) are converted once on load.
 - Strokes are stored as point lists, not pixels, which is what makes the object eraser,
   undo and auto-cropped export simple.
 - All the knobs are constants at the top of `public/app.js`.

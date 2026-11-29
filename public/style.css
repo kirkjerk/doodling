@@ -259,3 +259,27 @@ body {
   z-index: 20;
 }
 #toast.show { opacity: 1; }
+
+/* ---- Phones ----
+   iPhone screens have big rounded corners right where the bar's end buttons
+   sit, so pull the ends inward and make things a bit more compact to fit. */
+@media (max-width: 540px) {
+  #bar {
+    padding-left: 22px;
+    padding-right: 22px;
+    gap: 2px;
+  }
+  #bar button { min-width: 40px; padding: 0 6px; }
+  #bar #toolBtn { gap: 6px; padding: 0 4px 0 6px; }
+  #toolPreview, #previewIcon { width: 54px; }
+
+  /* Paint palette: still 10 across, smaller swatches */
+  #palette { grid-template-columns: repeat(10, 30px); gap: 4px; padding: 6px; }
+  #palette button, #palette .any { width: 30px; height: 30px; }
+
+  /* Tool menu: slightly smaller cells */
+  #toolMenu { grid-template-columns: auto repeat(5, 42px) auto; left: 22px; }
+  #toolMenu button { width: 42px; height: 42px; }
+
+  #menu { right: 22px; }
+}
