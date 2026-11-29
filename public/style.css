@@ -288,3 +288,6 @@ body {
 
   #menu { right: 22px; }
 }
+
+/* Staging copy (kirk.is/staging/...): an orange stripe so it's never mistaken for live. */
+body.staging #bar { border-top: 5px solid #FF7F27; }

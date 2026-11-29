@@ -40,8 +40,15 @@ const EXPORT_SCALE = 2;    // exported image pixels per CSS px
 
 // ---- State ---------------------------------------------------------------
 
-const LS_DOC = 'doodle.current';
-const LS_PREFS = 'doodle.prefs';
+// The staging copy (kirk.is/staging/doodling/) shares kirk.is's localStorage
+// with the live one, so it saves under its own names and marks itself.
+const STAGING = location.pathname.includes('/staging/');
+const LS_DOC = STAGING ? 'staging.doodle.current' : 'doodle.current';
+const LS_PREFS = STAGING ? 'staging.doodle.prefs' : 'doodle.prefs';
+if (STAGING) {
+  document.body.classList.add('staging');
+  document.title += ' (staging)';
+}
 
 const doc = load(LS_DOC, {});
 // A stroke: { tool: 'pen'|'marker'|'erase', color, w, pts: [[x, y], ...] }.

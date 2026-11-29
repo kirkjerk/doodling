@@ -4,7 +4,8 @@
 // (no cache-busting needed after a deploy); if the network is down or slow (3s),
 // the cached copy is used.
 
-const CACHE = 'doodle-shell';
+// Named per copy (live vs kirk.is/staging/...), since both share kirk.is's cache storage.
+const CACHE = 'doodle-shell:' + self.registration.scope;
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icons.svg'];
 
 self.addEventListener('install', (e) => {
