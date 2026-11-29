@@ -31,8 +31,8 @@ works offline.
   switches fingers off, so a resting palm can't draw. The ⋯ menu has a "Fingers draw" toggle.
 - **Share button** (shown only if the browser can share image files): crops to the drawing
   plus padding, renders a 2× PNG on white, and opens the share sheet (e.g. to Messages).
-  The ⋯ menu also has Copy image, and Save image file where Share isn't available (on iOS a
-  download leaves a full-screen file preview over the home-screen app; the share sheet saves instead).
+  The ⋯ menu also has Copy image and Download image. (In an iOS home-screen app, a download
+  shows a full-screen file preview over the app until you close it.)
 - **About:** the top of the ⋯ menu ("kirk.is/doodling") opens a short how-to.
 - **Saved on this device** (localStorage), so closing the app or reloading keeps the drawing.
 - **Phones:** the bar's end buttons are pulled in from the rounded screen corners, and the

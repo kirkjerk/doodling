@@ -785,16 +785,12 @@ resize();
 updateUI();
 
 // Only show the share button where the browser can share an image file
-// (iOS/iPadOS Safari can; many desktop browsers can't). Where it can, hide
-// "Save image file": the share sheet already has Save Image / Save to Files,
-// and in an iOS home-screen app a download leaves a full-screen file preview
-// sitting over the app. Copy stays either way.
-let canShareFiles = false;
+// (iOS/iPadOS Safari can; many desktop browsers can't). Copy and Download stay in ⋯.
 try {
   const probe = new File([new Uint8Array(1)], 'probe.png', { type: 'image/png' });
-  canShareFiles = !!(navigator.canShare && navigator.canShare({ files: [probe] }));
-} catch {}
-$('#sendBtn').hidden = !canShareFiles;
-$('#saveBtn').hidden = canShareFiles;
+  $('#sendBtn').hidden = !(navigator.canShare && navigator.canShare({ files: [probe] }));
+} catch {
+  $('#sendBtn').hidden = true;
+}
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
