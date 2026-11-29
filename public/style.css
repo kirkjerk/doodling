@@ -26,7 +26,7 @@ body {
   align-items: center;
   gap: 4px;
   padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
-  background: #d62828; /* TEMP red: cache check. Restore #3F48CC (Paint indigo) */
+  background: #3F48CC; /* Paint's indigo, same as the app icon rim */
 }
 #bar button, .pop button {
   font: inherit;
