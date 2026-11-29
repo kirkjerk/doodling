@@ -85,6 +85,11 @@ localhost), so test on the iPad against an HTTPS copy rather than your computer'
 `public/` is the webroot; deploying is a `git pull` on the server, where the site path is
 a symlink to `public/`. There's no data folder or config yet (no server-side saving).
 
+- **Staging:** https://kirk.is/staging/doodling/ follows the `staging` branch. Work there first,
+  then fast-forward `main` to it for the live site. The staging copy keeps its own drawing and
+  settings (`staging.`-prefixed localStorage keys), its own offline cache, and shows an orange
+  stripe on the bar.
+
 ## Ideas / later
 
 - Saving and an archive of past doodles (would need login and server storage).
