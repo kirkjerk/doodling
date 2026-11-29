@@ -1,0 +1,6 @@
+# Tell browsers to check with the server before reusing any of these files
+# (cheap: unchanged files get a 304). Without this, Safari guesses how long a
+# file stays fresh and can show an old icons.svg etc. after a deploy.
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+</IfModule>

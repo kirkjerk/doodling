@@ -2,18 +2,21 @@
 //
 // App files are "network first": when online you always get the latest version
 // (no cache-busting needed after a deploy); if the network is down or slow (3s),
-// the cached copy is used.
+// the cached copy is used. Fetches skip the browser's HTTP cache ('no-cache' =
+// always ask the server, which answers 304 if nothing changed), so a stale copy
+// can't sneak in after a deploy.
 
 // Named per copy (live vs kirk.is/staging/...), since both share kirk.is's cache storage.
 const CACHE = 'doodle-shell:' + self.registration.scope;
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icons.svg'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(self.clients.claim());
+  // Drop the cache from before staging existed (it had one shared name).
+  e.waitUntil(caches.delete('doodle-shell').then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -26,7 +29,7 @@ async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
     const res = await Promise.race([
-      fetch(request),
+      fetch(request, { cache: 'no-cache' }),
       new Promise((_, reject) => setTimeout(() => reject(new Error('slow')), 3000)),
     ]);
     if (res.ok) cache.put(request, res.clone());
