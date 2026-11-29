@@ -26,7 +26,7 @@ body {
   align-items: center;
   gap: 4px;
   padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
-  background: #3F48CC; /* Paint's indigo, same as the app icon */
+  background: #d62828; /* TEMP red: cache check. Restore #3F48CC (Paint indigo) */
 }
 #bar button, .pop button {
   font: inherit;
@@ -265,8 +265,8 @@ body {
    sit, so pull the ends inward and make things a bit more compact to fit. */
 @media (max-width: 540px) {
   #bar {
-    padding-left: 36px; /* clear of the rounded screen corners */
-    padding-right: 36px;
+    padding-left: 44px; /* clear of the rounded screen corners */
+    padding-right: 44px;
     gap: 2px;
   }
   #bar button { min-width: 36px; padding: 0 5px; }
