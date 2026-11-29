@@ -265,13 +265,13 @@ body {
    sit, so pull the ends inward and make things a bit more compact to fit. */
 @media (max-width: 540px) {
   #bar {
-    padding-left: 22px;
-    padding-right: 22px;
+    padding-left: 36px; /* clear of the rounded screen corners */
+    padding-right: 36px;
     gap: 2px;
   }
-  #bar button { min-width: 40px; padding: 0 6px; }
-  #bar #toolBtn { gap: 6px; padding: 0 4px 0 6px; }
-  #toolPreview, #previewIcon { width: 54px; }
+  #bar button { min-width: 36px; padding: 0 5px; }
+  #bar #toolBtn { gap: 5px; padding: 0 4px 0 5px; }
+  #toolPreview, #previewIcon { width: 50px; }
 
   /* Paint palette: still 10 across, smaller swatches */
   #palette { grid-template-columns: repeat(10, 30px); gap: 4px; padding: 6px; }
