@@ -1,3 +1,6 @@
+/* `hidden` always hides, even on elements whose CSS sets a display. */
+[hidden] { display: none !important; }
+
 /* App-like: nothing scrolls, zooms, selects or pops up a long-press menu. */
 html, body {
   margin: 0;
