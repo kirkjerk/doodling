@@ -190,7 +190,7 @@ body {
   font-size: 20px;
 }
 #palette button.shade:disabled { opacity: 0.35; }
-#palette .dot { width: 18px; height: 18px; border: 1.5px solid #222; }
+#palette .ramp { width: 34px; height: 16px; border-radius: 8px; border: 1.5px solid #222; }
 
 /* Eraser modes (from the color button while erasing): Area and Object. */
 #eraserMenu { display: flex; gap: 8px; }

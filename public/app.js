@@ -571,22 +571,25 @@ palette.append(side, main);
 // Steps count from the color you started at, so going back lands on it
 // exactly (and its hue survives a trip to white or black).
 let shading = null; // { base: starting color, steps, color: last result }
-// The color one step lighter (dir 1) or darker (-1), or null if it can't go further.
-function nextShade(dir) {
+// The color `n` steps lighter (dir 1) or darker (-1) than the current one,
+// or null if it can't go any further. `far` lets it run past white/black
+// (stopping there) instead, for the buttons' gradients.
+function nextShade(dir, n = 1, far = false) {
   const color = toolState[tool === 'eraser' ? 'pen' : tool].color;
   const from = shading && shading.color === color ? shading : { base: color, steps: 0, color };
   const [h, sat, l0] = hexToHsl(from.base);
-  const steps = from.steps + dir;
+  const steps = from.steps + dir * n;
   const l = l0 + steps * SHADE_STEP;
-  if (l > 1 + SHADE_STEP / 2 || l < -SHADE_STEP / 2) return null;
+  if (!far && (l > 1 + SHADE_STEP / 2 || l < -SHADE_STEP / 2)) return null;
   const next = steps ? hslToHex(h, sat, Math.min(1, Math.max(0, l))) : from.base;
   return next === color ? null : { base: from.base, steps, color: next };
 }
-// Each button's dot shows the color it would change to.
+// Each button shows a little gradient from the current color toward where
+// it goes (a few steps out, so the direction is easy to see).
 function shadeButton(dir) {
   const b = document.createElement('button');
   b.className = 'shade';
-  b.innerHTML = '<span class="dot"></span>' + (dir > 0 ? '↑' : '↓');
+  b.innerHTML = '<span class="ramp"></span>' + (dir > 0 ? '↑' : '↓');
   b.setAttribute('aria-label', dir > 0 ? 'Lighter' : 'Darker');
   b.addEventListener('click', () => {
     const next = nextShade(dir);
@@ -858,7 +861,8 @@ function updateUI() {
   for (const [b, dir] of [[lighter, 1], [darker, -1]]) {
     const next = nextShade(dir);
     b.disabled = !next;
-    b.firstChild.style.background = next ? next.color : 'transparent';
+    b.firstChild.style.background = next
+      ? `linear-gradient(to right, ${color}, ${nextShade(dir, 3, true).color})` : color;
   }
   $('#undoBtn').disabled = !undoStack.length;
   $('#redoBtn').disabled = !redoStack.length;
