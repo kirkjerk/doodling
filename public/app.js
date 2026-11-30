@@ -515,8 +515,8 @@ const menu = $('#menu');
 
 // Palette popover. Left column: lighter, a big box of the current color,
 // darker, and the "any color" picker. Right: Paint's 20 colors, then the most
-// recent colors drawn with (Paint colors aren't kept there, since they're
-// always on hand).
+// recent colors drawn with (Paint ones too, so you don't have to remember
+// where a color came from).
 function setColor(color) {
   toolState[tool].color = color;
   save(); updateUI();
@@ -526,7 +526,7 @@ function setColor(color) {
 function rememberColor(color) {
   if (color === prefs.tentative) prefs.tentative = null; // used, so it stays
   const recent = prefs.recentColors || [];
-  if (PALETTE.includes(color) || recent[0] === color) return savePrefs();
+  if (recent[0] === color) return savePrefs();
   prefs.recentColors = [color, ...recent.filter((c) => c !== color)].slice(0, RECENT_MAX);
   savePrefs();
 }
@@ -538,7 +538,7 @@ function pickerColor(color) {
   setColor(color);
   let recent = (prefs.recentColors || []).filter((c) => c !== prefs.tentative);
   prefs.tentative = null;
-  if (!PALETTE.includes(color) && !recent.includes(color)) {
+  if (!recent.includes(color)) {
     prefs.tentative = color;
     recent = [color, ...recent].slice(0, RECENT_MAX);
   }
@@ -642,7 +642,6 @@ side.append(anyColor);
 function renderRecents() {
   const list = prefs.recentColors || [];
   recents.replaceChildren(...list.map(swatch));
-  recentLabel.hidden = !list.length;
   updateUI();
 }
 
@@ -800,8 +799,11 @@ function updateUI() {
   $('#colorBtn').disabled = !drawing;
   const color = toolState[drawing ? tool : 'pen'].color;
   $('#colorBtn .chip').style.background = color;
-  // Paint colors aren't kept in the recents, so at most one swatch matches.
-  for (const b of palette.querySelectorAll('[data-color]')) b.classList.toggle('on', b.dataset.color === color);
+  // Outline the matching Paint color, or else the matching recent one.
+  const box = PALETTE.includes(color) ? swatches : recents;
+  for (const b of palette.querySelectorAll('[data-color]')) {
+    b.classList.toggle('on', b.parentNode === box && b.dataset.color === color);
+  }
   current.style.background = color;
   const l = hexToHsl(color)[2];
   lighter.disabled = l >= 1;
