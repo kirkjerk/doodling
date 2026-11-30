@@ -190,9 +190,7 @@ body {
   font-size: 20px;
 }
 #palette button.shade:disabled { opacity: 0.35; }
-#palette .dot { width: 16px; height: 16px; border: 1.5px solid #222; }
-#palette .dot.light { background: #fff; }
-#palette .dot.dark { background: #000; }
+#palette .dot { width: 18px; height: 18px; border: 1.5px solid #222; }
 #palette .any {
   position: relative;
   width: 44px;

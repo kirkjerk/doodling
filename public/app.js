@@ -570,21 +570,29 @@ palette.append(side, main);
 // Steps count from the color you started at, so going back lands on it
 // exactly (and its hue survives a trip to white or black).
 let shading = null; // { base: starting color, steps, color: last result }
+// The color one step lighter (dir 1) or darker (-1), or null if it can't go further.
+function nextShade(dir) {
+  const color = toolState[tool === 'eraser' ? 'pen' : tool].color;
+  const from = shading && shading.color === color ? shading : { base: color, steps: 0, color };
+  const [h, sat, l0] = hexToHsl(from.base);
+  const steps = from.steps + dir;
+  const l = l0 + steps * SHADE_STEP;
+  if (l > 1 + SHADE_STEP / 2 || l < -SHADE_STEP / 2) return null;
+  const next = steps ? hslToHex(h, sat, Math.min(1, Math.max(0, l))) : from.base;
+  return next === color ? null : { base: from.base, steps, color: next };
+}
+// Each button's dot shows the color it would change to.
 function shadeButton(dir) {
   const b = document.createElement('button');
   b.className = 'shade';
-  b.innerHTML = dir > 0 ? '<span class="dot light"></span>↑' : '<span class="dot dark"></span>↓';
+  b.innerHTML = '<span class="dot"></span>' + (dir > 0 ? '↑' : '↓');
   b.setAttribute('aria-label', dir > 0 ? 'Lighter' : 'Darker');
   b.addEventListener('click', () => {
-    const color = toolState[tool].color;
-    if (!shading || shading.color !== color) shading = { base: color, steps: 0, color };
-    const [h, sat, l0] = hexToHsl(shading.base);
-    const l = l0 + (shading.steps + dir) * SHADE_STEP;
-    if (l > 1 + SHADE_STEP / 2 || l < -SHADE_STEP / 2) return; // already as far as it goes
-    shading.steps += dir;
-    shading.color = shading.steps ? hslToHex(h, sat, Math.min(1, Math.max(0, l))) : shading.base;
-    colorInput.value = shading.color.toLowerCase();
-    setColor(shading.color);
+    const next = nextShade(dir);
+    if (!next) return;
+    shading = next;
+    colorInput.value = next.color.toLowerCase();
+    setColor(next.color);
   });
   return b;
 }
@@ -794,9 +802,11 @@ function updateUI() {
     b.classList.toggle('on', b.parentNode === box && b.dataset.color === color);
   }
   current.style.background = color;
-  const l = hexToHsl(color)[2];
-  lighter.disabled = l >= 1;
-  darker.disabled = l <= 0;
+  for (const [b, dir] of [[lighter, 1], [darker, -1]]) {
+    const next = nextShade(dir);
+    b.disabled = !next;
+    b.firstChild.style.background = next ? next.color : 'transparent';
+  }
   $('#undoBtn').disabled = !undoStack.length;
   $('#redoBtn').disabled = !redoStack.length;
   $('#fingerChk').checked = prefs.fingerDraws;
