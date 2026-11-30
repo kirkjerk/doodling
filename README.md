@@ -15,10 +15,13 @@ works offline.
   one outlined) that switches to that tool at the size it last had; that last size is shown
   with a light box on the other tools' rows. Pen and Marker each keep
   their own color and size.
-- **Colors:** MS Paint's 20-color palette, in a popover from the color button. A third row
-  has a rainbow swatch that opens the native color picker (starting at the current color),
-  then the last 9 non-Paint colors you drew with (kept in localStorage). A picked color
-  shows up next to the rainbow right away; if it never gets drawn with, the next pick replaces it.
+- **Colors:** a popover from the color button. Left: a lighter button, a big box of the
+  current color (tap it to close), a darker button, and a rainbow swatch that opens the native
+  color picker (starting at the current color). Lighter/darker step HSL lightness by `SHADE_STEP`,
+  counted from the color you started at, so stepping back lands on it exactly. Right: MS Paint's
+  20 colors, then up to 10 recent non-Paint colors you drew with (kept in localStorage). A color
+  from the picker or lighter/darker shows up first in Recent right away; if it never gets drawn
+  with, the next one replaces it. The swatch matching the current color is outlined.
 - **Marker goes under pen.** Marker strokes are on their own layer, below the pens.
 - **Consistent marker.** Each marker stroke is drawn opaque, in exactly the picked color.
   Coloring over a spot never darkens it; a new color simply covers the old one.

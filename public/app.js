@@ -27,7 +27,8 @@ const TAPER_MIN = 0.3;     // ...down to this fraction of full width
 const SMOOTHING = 0.5;     // 0 = raw input; nearer 1 = smoother but lags the pencil
 const MIN_STEP = 1.5;      // ignore input points closer than this (px)
 const ERASER_R = 12;       // object eraser reach (px)
-const RECENT_MAX = 9;      // recent colors kept (fills the palette's 3rd row)
+const RECENT_MAX = 10;     // recent colors kept (one row of the palette)
+const SHADE_STEP = 0.1;    // lighter/darker buttons move HSL lightness this much
 const EXPORT_PAD = 24;     // white margin around the cropped image (px)
 const EXPORT_SCALE = 2;    // exported image pixels per CSS px
 
@@ -512,9 +513,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveN
 const palette = $('#palette');
 const menu = $('#menu');
 
-// Palette popover: Paint's 20 colors, then a row with the "any color" picker
-// and the most recent colors drawn with (Paint colors aren't kept there,
-// since they're always on hand).
+// Palette popover. Left column: lighter, a big box of the current color,
+// darker, and the "any color" picker. Right: Paint's 20 colors, then the most
+// recent colors drawn with (Paint colors aren't kept there, since they're
+// always on hand).
 function setColor(color) {
   toolState[tool].color = color;
   save(); updateUI();
@@ -529,8 +531,9 @@ function rememberColor(color) {
   savePrefs();
 }
 
-// A color from the picker shows up right away next to the rainbow, as a
-// "tentative" recent. If it's never drawn with, the next pick replaces it.
+// A color from the picker (or lighter/darker) shows up right away at the front
+// of the recents, as a "tentative" one. If it's never drawn with, the next
+// pick replaces it.
 function pickerColor(color) {
   setColor(color);
   let recent = (prefs.recentColors || []).filter((c) => c !== prefs.tentative);
@@ -560,29 +563,86 @@ function swatch(color) {
   return b;
 }
 
-for (const c of PALETTE) palette.append(swatch(c));
+const side = document.createElement('div');
+side.className = 'side';
+const swatches = document.createElement('div');
+swatches.className = 'swatches';
+for (const c of PALETTE) swatches.append(swatch(c));
+const recentLabel = document.createElement('div');
+recentLabel.className = 'label';
+recentLabel.textContent = 'Recent';
+const recents = document.createElement('div');
+recents.className = 'swatches';
+const main = document.createElement('div');
+main.append(swatches, recentLabel, recents);
+palette.append(side, main);
+
+// Lighter / darker: step the current color's lightness, keeping its hue.
+// Steps count from the color you started at, so going back lands on it
+// exactly (and its hue survives a trip to white or black).
+let shading = null; // { base: starting color, steps, color: last result }
+function shadeButton(dir) {
+  const b = document.createElement('button');
+  b.className = 'shade';
+  b.innerHTML = dir > 0 ? '<span class="dot light"></span>↑' : '<span class="dot dark"></span>↓';
+  b.setAttribute('aria-label', dir > 0 ? 'Lighter' : 'Darker');
+  b.addEventListener('click', () => {
+    const color = toolState[tool].color;
+    if (!shading || shading.color !== color) shading = { base: color, steps: 0, color };
+    const [h, sat, l0] = hexToHsl(shading.base);
+    const l = l0 + (shading.steps + dir) * SHADE_STEP;
+    if (l > 1 + SHADE_STEP / 2 || l < -SHADE_STEP / 2) return; // already as far as it goes
+    shading.steps += dir;
+    shading.color = shading.steps ? hslToHex(h, sat, Math.min(1, Math.max(0, l))) : shading.base;
+    colorInput.value = shading.color.toLowerCase();
+    pickerColor(shading.color);
+  });
+  return b;
+}
+const lighter = shadeButton(1), darker = shadeButton(-1);
+// The big box: the current color. Tapping it just closes the palette.
+const current = document.createElement('button');
+current.className = 'current';
+current.setAttribute('aria-label', 'Current color (close)');
+current.addEventListener('click', () => { palette.hidden = true; });
+side.append(lighter, current, darker);
+
+function hexToHsl(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  const l = (max + min) / 2;
+  if (!d) return [0, 0, l];
+  const sat = d / (1 - Math.abs(2 * l - 1));
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h *= 60;
+  return [h < 0 ? h + 360 : h, sat, l];
+}
+function hslToHex(h, sat, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+    : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
 
 // The native picker, as an invisible input over a rainbow swatch, so a tap
 // lands right on it (iOS won't open a picker from a scripted click). It's
 // built once and never removed or hidden while picking: iOS fires 'change'
 // every time you lift off the spectrum, and hiding the input closes the picker.
 const anyColor = document.createElement('label');
-anyColor.className = 'any row3';
+anyColor.className = 'any';
 anyColor.setAttribute('aria-label', 'Any color');
 const colorInput = document.createElement('input');
 colorInput.type = 'color';
 colorInput.addEventListener('input', () => pickerColor(colorInput.value.toUpperCase()));
 colorInput.addEventListener('change', () => pickerColor(colorInput.value.toUpperCase()));
 anyColor.append(colorInput);
-palette.append(anyColor);
+side.append(anyColor);
 
 function renderRecents() {
-  for (const b of palette.querySelectorAll('.recent')) b.remove();
-  for (const c of prefs.recentColors || []) {
-    const b = swatch(c);
-    b.classList.add('row3', 'recent');
-    palette.append(b);
-  }
+  const list = prefs.recentColors || [];
+  recents.replaceChildren(...list.map(swatch));
+  recentLabel.hidden = !list.length;
   updateUI();
 }
 
@@ -740,7 +800,12 @@ function updateUI() {
   $('#colorBtn').disabled = !drawing;
   const color = toolState[drawing ? tool : 'pen'].color;
   $('#colorBtn .chip').style.background = color;
-  for (const b of palette.children) b.classList.toggle('on', b.dataset.color === color);
+  // Paint colors aren't kept in the recents, so at most one swatch matches.
+  for (const b of palette.querySelectorAll('[data-color]')) b.classList.toggle('on', b.dataset.color === color);
+  current.style.background = color;
+  const l = hexToHsl(color)[2];
+  lighter.disabled = l >= 1;
+  darker.disabled = l <= 0;
   $('#undoBtn').disabled = !undoStack.length;
   $('#redoBtn').disabled = !redoStack.length;
   $('#fingerChk').checked = prefs.fingerDraws;

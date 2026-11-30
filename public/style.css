@@ -154,10 +154,21 @@ body {
 }
 
 #palette {
+  display: flex;
+  gap: 14px;
+}
+#palette .side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+#palette .swatches {
   display: grid;
   grid-template-columns: repeat(10, 44px);
   gap: 6px;
 }
+#palette .label { margin: 10px 0 4px; font-size: 14px; color: #555; }
 #palette button {
   width: 44px;
   height: 44px;
@@ -167,7 +178,21 @@ body {
   border: 1px solid #999;
 }
 #palette button.on { outline: 3px solid #0a64d8; outline-offset: 2px; }
-#palette .row3 { margin-top: 8px; }
+#palette button.current { width: 76px; height: 76px; border-radius: 10px; }
+#palette button.shade {
+  width: 76px;
+  height: 36px;
+  border-color: #ccc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 20px;
+}
+#palette button.shade:disabled { opacity: 0.35; }
+#palette .dot { width: 16px; height: 16px; border: 1.5px solid #222; }
+#palette .dot.light { background: #fff; }
+#palette .dot.dark { background: #000; }
 #palette .any {
   position: relative;
   width: 44px;
@@ -270,6 +295,7 @@ body {
    iPhone screens have big rounded corners right where the bar's end buttons
    sit, so pull the ends inward and make things a bit more compact to fit. */
 @media (max-width: 540px) {
+  #palette .swatches { grid-template-columns: repeat(5, 44px); }
   #bar {
     padding-left: 44px; /* clear of the rounded screen corners */
     padding-right: 44px;
