@@ -26,7 +26,8 @@ works offline.
 - **Consistent marker.** Each marker stroke is drawn opaque, in exactly the picked color.
   Coloring over a spot never darkens it; a new color simply covers the old one.
 - **Eraser:** "object" mode (the pointer icon) removes whole strokes it touches, like Apple
-  Notes. The five sizes are a pixel eraser. Each pixel-eraser stroke is saved as an `erase`
+  Notes. The five sizes are a pixel eraser. While erasing, the color button is an empty ring that opens
+  a two-choice popup: Area (pixel eraser, at the last size used) or Object. Each pixel-eraser stroke is saved as an `erase`
   stroke that cuts through both layers (`destination-out`), so it can be undone and exports
   correctly. Object mode ignores erase strokes, so it can't un-erase anything.
 - **Undo/redo** covers strokes, erasing and Clear page. Cmd-Z / Shift-Cmd-Z work on desktop.

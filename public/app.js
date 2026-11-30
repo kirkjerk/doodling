@@ -55,9 +55,10 @@ let tool = doc.tool || 'pen';
 const toolState = {
   pen: { color: '#000000', size: 2 },
   marker: { color: '#FFF200', size: 2 },
-  eraser: { size: 'object' }, // 0-4 = pixel eraser sizes, or 'object'
-  ...doc.toolState,
+  eraser: { size: 'object', area: 2 }, // size: 0-4 = area (pixel) eraser sizes, or 'object';
+  ...doc.toolState,                     // area: the last area size, for the eraser popup
 };
+if (toolState.eraser.area === undefined) toolState.eraser.area = toolState.eraser.size === 'object' ? 2 : toolState.eraser.size;
 const prefs = { fingerDraws: true, penSeen: false, ...load(LS_PREFS, {}) };
 if (prefs.tentative) { // older versions put picked-but-unused colors in the recents
   prefs.recentColors = (prefs.recentColors || []).filter((c) => c !== prefs.tentative);
@@ -643,8 +644,8 @@ function renderRecents() {
 }
 
 function closePopovers() {
-  const wasOpen = !palette.hidden || !menu.hidden || !toolMenu.hidden;
-  palette.hidden = menu.hidden = toolMenu.hidden = true;
+  const wasOpen = !palette.hidden || !menu.hidden || !toolMenu.hidden || !eraserMenu.hidden;
+  palette.hidden = menu.hidden = toolMenu.hidden = eraserMenu.hidden = true;
   return wasOpen;
 }
 
@@ -691,6 +692,7 @@ function buildToolMenu() {
       b.addEventListener('click', () => {
         tool = t;
         toolState[t].size = size;
+        if (t === 'eraser' && size !== 'object') toolState.eraser.area = size;
         toolMenu.hidden = true;
         save(); updateUI();
       });
@@ -708,6 +710,12 @@ $('#toolBtn').addEventListener('click', () => {
   toolMenu.hidden = false;
 });
 
+function squiggle(W, H) {
+  const pts = [];
+  for (let i = 0; i <= 16; i++) pts.push([8 + (i * (W - 16)) / 16, H / 2 - Math.sin((i / 16) * Math.PI * 2) * 6]);
+  return pts;
+}
+
 // The bar's sample of what the current tool would draw.
 function drawPreview() {
   const cv = $('#toolPreview');
@@ -716,8 +724,7 @@ function drawPreview() {
   cv.height = H * dpr;
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const pts = [];
-  for (let i = 0; i <= 16; i++) pts.push([8 + (i * (W - 16)) / 16, H / 2 - Math.sin((i / 16) * Math.PI * 2) * 6]);
+  const pts = squiggle(W, H);
 
   const t = toolState[tool];
   // The object eraser shows the same icon as its spot in the tool menu.
@@ -727,13 +734,18 @@ function drawPreview() {
   if (objectEraser) return;
 
   if (tool === 'eraser') {
-    drawStroke(c, { tool: 'sample', color: '#999', w: 6, pts });
-    const w = Math.min(SIZES.eraser[t.size], H - 4);
-    drawStroke(c, { tool: 'erase', w, pts: [[W / 2, H / 2]] });
-    eraserDash(c, W / 2, H / 2, w / 2);
+    eraserSample(c, W, H, t.size, pts);
   } else {
     drawStroke(c, { tool, color: t.color, w: Math.min(SIZES[tool][t.size], H - 6), pts });
   }
+}
+
+// A gray squiggle with a hole erased in the middle.
+function eraserSample(c, W, H, size, pts) {
+  drawStroke(c, { tool: 'sample', color: '#999', w: 6, pts });
+  const w = Math.min(SIZES.eraser[size], H - 4);
+  drawStroke(c, { tool: 'erase', w, pts: [[W / 2, H / 2]] });
+  eraserDash(c, W / 2, H / 2, w / 2);
 }
 
 function eraserDash(c, x, y, r) {
@@ -746,14 +758,54 @@ function eraserDash(c, x, y, r) {
   c.setLineDash([]);
 }
 
+// With the eraser, the color button holds the eraser's two modes instead:
+// Area (erase pixels, at the last area size) and Object (whole strokes).
+const eraserMenu = $('#eraserMenu');
+function buildEraserMenu() {
+  eraserMenu.replaceChildren();
+  const t = toolState.eraser;
+  for (const mode of ['area', 'object']) {
+    const b = document.createElement('button');
+    b.classList.toggle('on', (t.size === 'object') === (mode === 'object'));
+    if (mode === 'object') {
+      b.innerHTML = icon('mouse-pointer-click') + '<span>Object</span>';
+    } else {
+      const cv = document.createElement('canvas');
+      const W = 56, H = 30, dpr = window.devicePixelRatio || 1;
+      cv.width = W * dpr;
+      cv.height = H * dpr;
+      cv.style.width = W + 'px';
+      cv.style.height = H + 'px';
+      const c = cv.getContext('2d');
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      eraserSample(c, W, H, t.area, squiggle(W, H));
+      const label = document.createElement('span');
+      label.textContent = 'Area';
+      b.append(cv, label);
+    }
+    b.addEventListener('click', () => {
+      t.size = mode === 'object' ? 'object' : t.area;
+      eraserMenu.hidden = true;
+      save(); updateUI();
+    });
+    eraserMenu.append(b);
+  }
+}
+
 $('#colorBtn').addEventListener('click', () => {
-  const opening = palette.hidden;
+  const opening = tool === 'eraser' ? eraserMenu.hidden : palette.hidden;
   closePopovers();
   if (!opening) return;
+  const left = $('#colorBtn').getBoundingClientRect().left;
+  if (tool === 'eraser') {
+    buildEraserMenu();
+    eraserMenu.hidden = false;
+    eraserMenu.style.left = Math.max(8, Math.min(left, innerWidth - eraserMenu.offsetWidth - 8)) + 'px';
+    return;
+  }
   colorInput.value = toolState[tool].color.toLowerCase(); // picker starts at the current shade
   renderRecents();
   palette.hidden = false;
-  const left = $('#colorBtn').getBoundingClientRect().left;
   palette.style.left = Math.max(8, Math.min(left, innerWidth - palette.offsetWidth - 8)) + 'px';
 });
 
@@ -793,9 +845,10 @@ function updateUI() {
   $('#toolIcon').setAttribute('href', 'icons.svg#' + TOOL_ICONS[tool]);
   $('#toolBtn').setAttribute('aria-label', TOOL_NAMES[tool] + ': tool and size');
   drawPreview();
-  $('#colorBtn').disabled = !drawing;
   const color = toolState[drawing ? tool : 'pen'].color;
-  $('#colorBtn .chip').style.background = color;
+  // With the eraser, the chip is an empty ring (the button opens the eraser modes).
+  $('#colorBtn .chip').style.background = drawing ? color : 'transparent';
+  $('#colorBtn').setAttribute('aria-label', drawing ? 'Color' : 'Eraser mode');
   // Outline the matching Paint color, or else the matching recent one.
   const box = PALETTE.includes(color) ? swatches : recents;
   for (const b of palette.querySelectorAll('[data-color]')) {
