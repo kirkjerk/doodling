@@ -19,9 +19,9 @@ works offline.
   current color (tap it to close), a darker button, and a rainbow swatch that opens the native
   color picker (starting at the current color). Lighter/darker step HSL lightness by `SHADE_STEP`,
   counted from the color you started at, so stepping back lands on it exactly. Right: MS Paint's
-  20 colors, then up to 10 recent colors you drew with, Paint ones included (kept in localStorage). A color
-  from the picker or lighter/darker shows up first in Recent right away; if it never gets drawn
-  with, the next one replaces it. The matching Paint swatch is outlined, or else the matching recent one.
+  20 colors, then up to 10 recent colors you drew with, Paint ones included (kept in
+  localStorage). Only drawing adds to Recent (picking or shading doesn't), and the row only
+  changes between openings. The matching Paint swatch is outlined, or else the matching recent one.
 - **Marker goes under pen.** Marker strokes are on their own layer, below the pens.
 - **Consistent marker.** Each marker stroke is drawn opaque, in exactly the picked color.
   Coloring over a spot never darkens it; a new color simply covers the old one.

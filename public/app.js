@@ -59,6 +59,10 @@ const toolState = {
   ...doc.toolState,
 };
 const prefs = { fingerDraws: true, penSeen: false, ...load(LS_PREFS, {}) };
+if (prefs.tentative) { // older versions put picked-but-unused colors in the recents
+  prefs.recentColors = (prefs.recentColors || []).filter((c) => c !== prefs.tentative);
+  delete prefs.tentative;
+}
 
 let undoStack = [];
 let redoStack = [];
@@ -523,28 +527,13 @@ function setColor(color) {
 }
 
 // Drawing with a color keeps it in the recent row (moved to the front).
+// Only drawing does: picking or shading a color doesn't, and the row is
+// rebuilt each time the palette opens, so it never shifts while you look.
 function rememberColor(color) {
-  if (color === prefs.tentative) prefs.tentative = null; // used, so it stays
   const recent = prefs.recentColors || [];
   if (recent[0] === color) return savePrefs();
   prefs.recentColors = [color, ...recent.filter((c) => c !== color)].slice(0, RECENT_MAX);
   savePrefs();
-}
-
-// A color from the picker (or lighter/darker) shows up right away at the front
-// of the recents, as a "tentative" one. If it's never drawn with, the next
-// pick replaces it.
-function pickerColor(color) {
-  setColor(color);
-  let recent = (prefs.recentColors || []).filter((c) => c !== prefs.tentative);
-  prefs.tentative = null;
-  if (!recent.includes(color)) {
-    prefs.tentative = color;
-    recent = [color, ...recent].slice(0, RECENT_MAX);
-  }
-  prefs.recentColors = recent;
-  savePrefs();
-  renderRecents();
 }
 
 function swatch(color) {
@@ -595,7 +584,7 @@ function shadeButton(dir) {
     shading.steps += dir;
     shading.color = shading.steps ? hslToHex(h, sat, Math.min(1, Math.max(0, l))) : shading.base;
     colorInput.value = shading.color.toLowerCase();
-    pickerColor(shading.color);
+    setColor(shading.color);
   });
   return b;
 }
@@ -634,8 +623,8 @@ anyColor.className = 'any';
 anyColor.setAttribute('aria-label', 'Any color');
 const colorInput = document.createElement('input');
 colorInput.type = 'color';
-colorInput.addEventListener('input', () => pickerColor(colorInput.value.toUpperCase()));
-colorInput.addEventListener('change', () => pickerColor(colorInput.value.toUpperCase()));
+colorInput.addEventListener('input', () => setColor(colorInput.value.toUpperCase()));
+colorInput.addEventListener('change', () => setColor(colorInput.value.toUpperCase()));
 anyColor.append(colorInput);
 side.append(anyColor);
 
