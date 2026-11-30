@@ -117,6 +117,7 @@ body {
   justify-content: center;
 }
 #toolMenu button.on { border-color: #0a64d8; border-width: 2px; background: #eef4ff; }
+#toolMenu button.last { border-color: #9bb8e0; border-width: 2px; }
 #toolMenu .sz {
   display: block;
   border-radius: 50%;

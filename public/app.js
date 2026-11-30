@@ -617,7 +617,9 @@ function buildToolMenu() {
     if (t === 'eraser') choices.push('object');
     for (const size of choices) {
       const b = document.createElement('button');
-      b.classList.toggle('on', tool === t && toolState[t].size === size);
+      // The current tool's size is selected; the other tools' last sizes get a
+      // light box, so you can see what tapping their row header brings back.
+      if (toolState[t].size === size) b.classList.add(tool === t ? 'on' : 'last');
       if (size === 'object') {
         b.innerHTML = icon('mouse-pointer-click');
         b.setAttribute('aria-label', 'Object eraser (whole strokes)');

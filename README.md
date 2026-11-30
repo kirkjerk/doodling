@@ -12,7 +12,8 @@ works offline.
 - **Tool button (lower left):** the current tool's icon plus a sample of what it would draw.
   Tapping it opens a menu with a row each for Pen, Marker and Eraser, five size dots per row,
   and an "object" mode on the Eraser row. Each row starts with a tool button (the current
-  one outlined) that switches to that tool at the size it last had. Pen and Marker each keep
+  one outlined) that switches to that tool at the size it last had; that last size is shown
+  with a light box on the other tools' rows. Pen and Marker each keep
   their own color and size.
 - **Colors:** MS Paint's 20-color palette, in a popover from the color button. A third row
   has a rainbow swatch that opens the native color picker (starting at the current color),
