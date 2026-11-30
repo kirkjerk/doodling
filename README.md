@@ -19,9 +19,8 @@ works offline.
   then the last 9 non-Paint colors you drew with (kept in localStorage). A picked color
   shows up next to the rainbow right away; if it never gets drawn with, the next pick replaces it.
 - **Marker goes under pen.** Marker strokes are on their own layer, below the pens.
-- **Consistent marker.** Each marker stroke is drawn opaque, in a color washed toward white
-  (`markerShade`): light colors keep `MARKER_STRENGTH` of their color, darker ones more, and
-  black stays black. Coloring over a spot never darkens it; a new color simply covers the old one.
+- **Consistent marker.** Each marker stroke is drawn opaque, in exactly the picked color.
+  Coloring over a spot never darkens it; a new color simply covers the old one.
 - **Eraser:** "object" mode (the pointer icon) removes whole strokes it touches, like Apple
   Notes. The five sizes are a pixel eraser. Each pixel-eraser stroke is saved as an `erase`
   stroke that cuts through both layers (`destination-out`), so it can be undone and exports

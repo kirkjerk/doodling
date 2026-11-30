@@ -18,8 +18,8 @@
   <div id="wrap">
     <div id="stage">
       <!-- Marker strokes live on their own layer, under the pens. Each marker
-           stroke is opaque (in a washed-out color, see markerShade in app.js),
-           so coloring over a spot never gets darker. -->
+           stroke is opaque, in exactly the picked color, so coloring over a
+           spot never gets darker; a new color simply covers the old one. -->
       <div id="hlGroup"><canvas id="hl"></canvas><canvas id="hlLive"></canvas></div>
       <canvas id="pen"></canvas><canvas id="penLive"></canvas>
     </div>

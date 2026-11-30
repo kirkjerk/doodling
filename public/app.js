@@ -22,13 +22,6 @@ const DOT_PX = {
 };
 const TOOL_NAMES = { pen: 'Pen', marker: 'Marker', eraser: 'Eraser' };
 const TOOL_ICONS = { pen: 'pen', marker: 'highlighter', eraser: 'eraser' }; // ids in icons.svg
-// Marker colors are washed toward white, like a highlighter: light colors keep
-// MARKER_STRENGTH of their color, darker ones more, and black stays black.
-// (The marker layer only ever sits on white, so this is the same as making it
-// see-through, but lets dark colors stay dark.) MARKER_CURVE: higher = only the
-// very darkest colors get the boost.
-const MARKER_STRENGTH = 0.55;
-const MARKER_CURVE = 3;
 const PEN_TAPER = 16;      // pen strokes thin out over this many px at each end
 const TAPER_MIN = 0.3;     // ...down to this fraction of full width
 const SMOOTHING = 0.5;     // 0 = raw input; nearer 1 = smoother but lags the pencil
@@ -151,20 +144,6 @@ function densify(pts) {
   return out;
 }
 
-// The color a marker stroke actually shows (see MARKER_STRENGTH). Strokes keep
-// the color as picked, so this can be retuned and old drawings follow.
-const shades = new Map();
-function markerShade(hex) {
-  if (!shades.has(hex)) {
-    const n = parseInt(hex.slice(1), 16);
-    const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-    const luma = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
-    const a = MARKER_STRENGTH + (1 - MARKER_STRENGTH) * (1 - luma) ** MARKER_CURVE;
-    shades.set(hex, `rgb(${rgb.map((v) => Math.round(v * a + 255 * (1 - a))).join(',')})`);
-  }
-  return shades.get(hex);
-}
-
 // Strokes are opaque within their layer, so overlapping bits of the same
 // stroke can't double up. The full-width middle is one path; the tapered ends
 // are drawn as short segments of shrinking width.
@@ -178,7 +157,7 @@ function drawStroke(c, s) {
   }
   const path = densify(s.pts);
   const n = path.length;
-  c.fillStyle = c.strokeStyle = s.tool === 'marker' ? markerShade(s.color) : s.color;
+  c.fillStyle = c.strokeStyle = s.color;
   c.lineCap = 'round';
   c.lineJoin = 'round';
 
@@ -647,8 +626,7 @@ function buildToolMenu() {
         const d = DOT_PX[t][size] + 'px';
         dot.className = 'sz' + (t === 'eraser' ? ' erase' : '');
         dot.style.width = dot.style.height = d;
-        if (t === 'pen') dot.style.background = toolState.pen.color;
-        if (t === 'marker') dot.style.background = markerShade(toolState.marker.color);
+        if (t !== 'eraser') dot.style.background = toolState[t].color;
         b.append(dot);
         b.setAttribute('aria-label', `${TOOL_NAMES[t]} size ${size + 1}`);
       }
