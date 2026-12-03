@@ -124,7 +124,6 @@ body {
   border: 1px solid #999;
   border-radius: 8px;
 }
-#toolMenu .color[aria-expanded="true"] { background: #e3eeff; }
 
 /* ---- drawing area ---- */
 #wrap {

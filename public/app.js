@@ -712,8 +712,7 @@ function buildToolMenu() {
       b.innerHTML = '<span></span>';
       b.firstChild.style.background = toolState[t].color;
       b.setAttribute('aria-label', TOOL_NAMES[t] + ' color');
-      b.setAttribute('aria-expanded', !palette.hidden && paletteTool === t);
-      b.addEventListener('click', () => togglePalette(t));
+      b.addEventListener('click', () => openPalette(t));
       toolMenu.append(b);
     }
   }
@@ -777,24 +776,28 @@ function eraserDash(c, x, y, r) {
   c.setLineDash([]);
 }
 
-// The palette sits just above the tool menu, which stays open (so you can see
-// whose color it is), or over it if the screen is too short for both.
-function togglePalette(t) {
-  const opening = palette.hidden || paletteTool !== t;
+// The palette covers most of the tool menu, set a bit up and to the right, so
+// the menu shows as a layer behind it.
+const PALETTE_OFFSET = 28;
+function openPalette(t) {
   paletteTool = t;
-  palette.hidden = !opening;
-  colorInput.blur();
-  buildToolMenu(); // marks which color square is open
-  if (!opening) return;
   colorInput.value = toolState[t].color.toLowerCase(); // picker starts at the current shade
+  palette.hidden = false;
   renderRecents();
   const wrap = $('#wrap');
-  const left = Math.min(toolMenu.offsetLeft, wrap.clientWidth - palette.offsetWidth - 8);
-  const above = wrap.clientHeight - toolMenu.offsetTop + 6;
-  const bottom = Math.min(above, wrap.clientHeight - palette.offsetHeight - 6);
+  const left = Math.min(toolMenu.offsetLeft + PALETTE_OFFSET, wrap.clientWidth - palette.offsetWidth - 8);
+  const bottom = Math.min(6 + PALETTE_OFFSET, wrap.clientHeight - palette.offsetHeight - 6);
   palette.style.left = Math.max(8, left) + 'px';
   palette.style.bottom = Math.max(6, bottom) + 'px';
 }
+// Only slivers of the tool menu's buttons show behind the palette, so a tap
+// there doesn't press them: it just closes the palette, back to the menu.
+toolMenu.addEventListener('click', (e) => {
+  if (palette.hidden) return;
+  e.stopPropagation();
+  palette.hidden = true;
+  colorInput.blur();
+}, true);
 
 $('#undoBtn').addEventListener('click', () => { closePopovers(); undo(); });
 $('#redoBtn').addEventListener('click', () => { closePopovers(); redo(); });

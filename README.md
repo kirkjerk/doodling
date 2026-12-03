@@ -15,7 +15,8 @@ works offline.
   one outlined) that switches to that tool at the size it last had; that last size is shown
   with a light box on the other tools' rows. Pen and Marker each keep
   their own color and size. Their rows end with a square of that color.
-- **Colors:** a popover from a row's color square. It opens above the tool menu, which stays open.
+- **Colors:** a popover from a row's color square. It opens over the tool menu, a bit up and to
+  the right; tapping the bit of menu still showing goes back to it.
   Choosing a color switches to that row's tool (looking without choosing doesn't). Tapping a swatch
   closes both; shading and the native picker leave them open. Left: a lighter button, a big box of the
   current color (tap it to use it and close), a darker button, and a rainbow swatch that opens the native
