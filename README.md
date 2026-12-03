@@ -14,9 +14,11 @@ works offline.
   and an "object" mode on the Eraser row. Each row starts with a tool button (the current
   one outlined) that switches to that tool at the size it last had; that last size is shown
   with a light box on the other tools' rows. Pen and Marker each keep
-  their own color and size.
-- **Colors:** a popover from the color button. Left: a lighter button, a big box of the
-  current color (tap it to close), a darker button, and a rainbow swatch that opens the native
+  their own color and size. Their rows end with a square of that color.
+- **Colors:** a popover from a row's color square. It opens above the tool menu, which stays open.
+  Choosing a color switches to that row's tool (looking without choosing doesn't). Tapping a swatch
+  closes both; shading and the native picker leave them open. Left: a lighter button, a big box of the
+  current color (tap it to use it and close), a darker button, and a rainbow swatch that opens the native
   color picker (starting at the current color). Lighter/darker step HSL lightness by `SHADE_STEP`,
   counted from the color you started at, so stepping back lands on it exactly. Right: MS Paint's
   20 colors, then up to 10 recent colors you drew with, Paint ones included (kept in
@@ -26,8 +28,7 @@ works offline.
 - **Consistent marker.** Each marker stroke is drawn opaque, in exactly the picked color.
   Coloring over a spot never darkens it; a new color simply covers the old one.
 - **Eraser:** "object" mode (the pointer icon) removes whole strokes it touches, like Apple
-  Notes. The five sizes are a pixel eraser. While erasing, the color button is an empty ring that opens
-  a two-choice popup: Area (pixel eraser, at the last size used) or Object. Each pixel-eraser stroke is saved as an `erase`
+  Notes. The five sizes are a pixel eraser. Each pixel-eraser stroke is saved as an `erase`
   stroke that cuts through both layers (`destination-out`), so it can be undone and exports
   correctly. Object mode ignores erase strokes, so it can't un-erase anything.
 - **Undo/redo** covers strokes, erasing and Clear page. Cmd-Z / Shift-Cmd-Z work on desktop.

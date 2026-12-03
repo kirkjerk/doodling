@@ -55,10 +55,9 @@ let tool = doc.tool || 'pen';
 const toolState = {
   pen: { color: '#000000', size: 2 },
   marker: { color: '#FFF200', size: 2 },
-  eraser: { size: 'object', area: 2 }, // size: 0-4 = area (pixel) eraser sizes, or 'object';
-  ...doc.toolState,                     // area: the last area size, for the eraser popup
+  eraser: { size: 'object' }, // 0-4 = area (pixel) eraser sizes, or 'object'
+  ...doc.toolState,
 };
-if (toolState.eraser.area === undefined) toolState.eraser.area = toolState.eraser.size === 'object' ? 2 : toolState.eraser.size;
 const prefs = { fingerDraws: true, penSeen: false, ...load(LS_PREFS, {}) };
 if (prefs.tentative) { // older versions put picked-but-unused colors in the recents
   prefs.recentColors = (prefs.recentColors || []).filter((c) => c !== prefs.tentative);
@@ -522,8 +521,13 @@ const menu = $('#menu');
 // darker, and the "any color" picker. Right: Paint's 20 colors, then the most
 // recent colors drawn with (Paint ones too, so you don't have to remember
 // where a color came from).
+// It opens from a color square in the tool menu, for that square's tool.
+// Choosing a color also switches to that tool; just looking doesn't.
+let paletteTool = 'pen';
 function setColor(color) {
+  tool = paletteTool;
   toolState[tool].color = color;
+  if (!toolMenu.hidden) buildToolMenu(); // still open behind the palette
   save(); updateUI();
 }
 
@@ -543,12 +547,11 @@ function swatch(color) {
   b.dataset.color = color;
   b.setAttribute('aria-label', color);
   // On pointerdown, not click: with the iOS picker open, a tap's click can get
-  // lost. Hiding the palette (and blurring the input) also closes the picker.
+  // lost. closePopovers() also closes the picker.
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     setColor(color);
-    colorInput.blur();
-    palette.hidden = true;
+    closePopovers();
   });
   return b;
 }
@@ -575,7 +578,7 @@ let shading = null; // { base: starting color, steps, color: last result }
 // or null if it can't go any further. `far` lets it run past white/black
 // (stopping there) instead, for the buttons' gradients.
 function nextShade(dir, n = 1, far = false) {
-  const color = toolState[tool === 'eraser' ? 'pen' : tool].color;
+  const color = toolState[paletteTool].color;
   const from = shading && shading.color === color ? shading : { base: color, steps: 0, color };
   const [h, sat, l0] = hexToHsl(from.base);
   const steps = from.steps + dir * n;
@@ -601,11 +604,11 @@ function shadeButton(dir) {
   return b;
 }
 const lighter = shadeButton(1), darker = shadeButton(-1);
-// The big box: the current color. Tapping it just closes the palette.
+// The big box: the current color. Tapping it uses that color as is.
 const current = document.createElement('button');
 current.className = 'current';
-current.setAttribute('aria-label', 'Current color (close)');
-current.addEventListener('click', () => { palette.hidden = true; });
+current.setAttribute('aria-label', 'Use current color');
+current.addEventListener('click', () => { setColor(toolState[paletteTool].color); closePopovers(); });
 side.append(lighter, current, darker);
 
 function hexToHsl(hex) {
@@ -635,8 +638,10 @@ anyColor.className = 'any';
 anyColor.setAttribute('aria-label', 'Any color');
 const colorInput = document.createElement('input');
 colorInput.type = 'color';
-colorInput.addEventListener('input', () => setColor(colorInput.value.toUpperCase()));
-colorInput.addEventListener('change', () => setColor(colorInput.value.toUpperCase()));
+// A last event can arrive as the picker closes: too late once the palette is gone.
+const pickColor = () => { if (!palette.hidden) setColor(colorInput.value.toUpperCase()); };
+colorInput.addEventListener('input', pickColor);
+colorInput.addEventListener('change', pickColor);
 anyColor.append(colorInput);
 side.append(anyColor);
 
@@ -647,14 +652,16 @@ function renderRecents() {
 }
 
 function closePopovers() {
-  const wasOpen = !palette.hidden || !menu.hidden || !toolMenu.hidden || !eraserMenu.hidden;
-  palette.hidden = menu.hidden = toolMenu.hidden = eraserMenu.hidden = true;
+  const wasOpen = !palette.hidden || !menu.hidden || !toolMenu.hidden;
+  palette.hidden = menu.hidden = toolMenu.hidden = true;
+  colorInput.blur(); // closes the native picker
   return wasOpen;
 }
 
 // Tool menu: a row per tool, a dot per size (pen and marker dots in their
 // colors; eraser dots dashed), plus "Object" for the whole-stroke eraser.
-// One tap picks tool + size and closes it.
+// One tap picks tool + size and closes it. Pen and marker rows end with a
+// square of their color, which opens the palette.
 const toolMenu = $('#toolMenu');
 
 const icon = (id) => `<svg class="i"><use href="icons.svg#${id}"/></svg>`;
@@ -669,7 +676,7 @@ function buildToolMenu() {
     head.setAttribute('aria-label', TOOL_NAMES[t]);
     head.addEventListener('click', () => {
       tool = t;
-      toolMenu.hidden = true;
+      closePopovers();
       save(); updateUI();
     });
     toolMenu.append(head);
@@ -695,13 +702,21 @@ function buildToolMenu() {
       b.addEventListener('click', () => {
         tool = t;
         toolState[t].size = size;
-        if (t === 'eraser' && size !== 'object') toolState.eraser.area = size;
-        toolMenu.hidden = true;
+        closePopovers();
         save(); updateUI();
       });
       toolMenu.append(b);
     }
-    if (t !== 'eraser') toolMenu.append(document.createElement('span')); // fill the 7th column
+    if (t !== 'eraser') { // where the eraser row has Object
+      const b = document.createElement('button');
+      b.className = 'color';
+      b.innerHTML = '<span></span>';
+      b.firstChild.style.background = toolState[t].color;
+      b.setAttribute('aria-label', TOOL_NAMES[t] + ' color');
+      b.setAttribute('aria-expanded', !palette.hidden && paletteTool === t);
+      b.addEventListener('click', () => togglePalette(t));
+      toolMenu.append(b);
+    }
   }
 }
 
@@ -761,56 +776,24 @@ function eraserDash(c, x, y, r) {
   c.setLineDash([]);
 }
 
-// With the eraser, the color button holds the eraser's two modes instead:
-// Area (erase pixels, at the last area size) and Object (whole strokes).
-const eraserMenu = $('#eraserMenu');
-function buildEraserMenu() {
-  eraserMenu.replaceChildren();
-  const t = toolState.eraser;
-  for (const mode of ['area', 'object']) {
-    const b = document.createElement('button');
-    b.classList.toggle('on', (t.size === 'object') === (mode === 'object'));
-    if (mode === 'object') {
-      b.innerHTML = icon('mouse-pointer-click') + '<span>Object</span>';
-    } else {
-      const cv = document.createElement('canvas');
-      const W = 56, H = 30, dpr = window.devicePixelRatio || 1;
-      cv.width = W * dpr;
-      cv.height = H * dpr;
-      cv.style.width = W + 'px';
-      cv.style.height = H + 'px';
-      const c = cv.getContext('2d');
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      eraserSample(c, W, H, t.area, squiggle(W, H));
-      const label = document.createElement('span');
-      label.textContent = 'Area';
-      b.append(cv, label);
-    }
-    b.addEventListener('click', () => {
-      t.size = mode === 'object' ? 'object' : t.area;
-      eraserMenu.hidden = true;
-      save(); updateUI();
-    });
-    eraserMenu.append(b);
-  }
-}
-
-$('#colorBtn').addEventListener('click', () => {
-  const opening = tool === 'eraser' ? eraserMenu.hidden : palette.hidden;
-  closePopovers();
+// The palette sits just above the tool menu, which stays open (so you can see
+// whose color it is), or over it if the screen is too short for both.
+function togglePalette(t) {
+  const opening = palette.hidden || paletteTool !== t;
+  paletteTool = t;
+  palette.hidden = !opening;
+  colorInput.blur();
+  buildToolMenu(); // marks which color square is open
   if (!opening) return;
-  const left = $('#colorBtn').getBoundingClientRect().left;
-  if (tool === 'eraser') {
-    buildEraserMenu();
-    eraserMenu.hidden = false;
-    eraserMenu.style.left = Math.max(8, Math.min(left, innerWidth - eraserMenu.offsetWidth - 8)) + 'px';
-    return;
-  }
-  colorInput.value = toolState[tool].color.toLowerCase(); // picker starts at the current shade
+  colorInput.value = toolState[t].color.toLowerCase(); // picker starts at the current shade
   renderRecents();
-  palette.hidden = false;
-  palette.style.left = Math.max(8, Math.min(left, innerWidth - palette.offsetWidth - 8)) + 'px';
-});
+  const wrap = $('#wrap');
+  const left = Math.min(toolMenu.offsetLeft, wrap.clientWidth - palette.offsetWidth - 8);
+  const above = wrap.clientHeight - toolMenu.offsetTop + 6;
+  const bottom = Math.min(above, wrap.clientHeight - palette.offsetHeight - 6);
+  palette.style.left = Math.max(8, left) + 'px';
+  palette.style.bottom = Math.max(6, bottom) + 'px';
+}
 
 $('#undoBtn').addEventListener('click', () => { closePopovers(); undo(); });
 $('#redoBtn').addEventListener('click', () => { closePopovers(); redo(); });
@@ -844,14 +827,10 @@ addEventListener('keydown', (e) => {
 });
 
 function updateUI() {
-  const drawing = tool !== 'eraser';
   $('#toolIcon').setAttribute('href', 'icons.svg#' + TOOL_ICONS[tool]);
   $('#toolBtn').setAttribute('aria-label', TOOL_NAMES[tool] + ': tool and size');
   drawPreview();
-  const color = toolState[drawing ? tool : 'pen'].color;
-  // With the eraser, the chip is an empty ring (the button opens the eraser modes).
-  $('#colorBtn .chip').style.background = drawing ? color : 'transparent';
-  $('#colorBtn').setAttribute('aria-label', drawing ? 'Color' : 'Eraser mode');
+  const color = toolState[paletteTool].color;
   // Outline the matching Paint color, or else the matching recent one.
   const box = PALETTE.includes(color) ? swatches : recents;
   for (const b of palette.querySelectorAll('[data-color]')) {

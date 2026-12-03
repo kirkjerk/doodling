@@ -62,14 +62,6 @@ body {
 #bar button { display: flex; align-items: center; justify-content: center; }
 .spacer { flex: 1; }
 
-.chip, .dot {
-  display: inline-block;
-  vertical-align: middle;
-  border-radius: 50%;
-  border: 2px solid #fff;
-}
-.chip { width: 24px; height: 24px; }
-
 /* Lower-left: current tool name + a sample of what it would draw. */
 #bar #toolBtn {
   display: flex;
@@ -124,6 +116,15 @@ body {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
 }
 #toolMenu .sz.erase { box-shadow: none; border: 2px dashed #666; box-sizing: border-box; }
+/* Each row's color: square, so it doesn't read as another size. */
+#toolMenu .color span {
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border: 1px solid #999;
+  border-radius: 8px;
+}
+#toolMenu .color[aria-expanded="true"] { background: #e3eeff; }
 
 /* ---- drawing area ---- */
 #wrap {
@@ -192,20 +193,6 @@ body {
 #palette button.shade:disabled { opacity: 0.35; }
 #palette .ramp { width: 34px; height: 16px; border-radius: 8px; border: 1.5px solid #222; }
 
-/* Eraser modes (from the color button while erasing): Area and Object. */
-#eraserMenu { display: flex; gap: 8px; }
-#eraserMenu button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 84px;
-  height: 72px;
-  border: 1px solid #ccc;
-}
-#eraserMenu button.on { border: 3px solid #0a64d8; background: #e3eeff; }
-#eraserMenu canvas { border-radius: 4px; }
 #palette .any {
   position: relative;
   width: 44px;
