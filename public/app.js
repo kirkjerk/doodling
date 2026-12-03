@@ -660,7 +660,8 @@ function closePopovers() {
 
 // Tool menu: a row per tool, a dot per size (black for pen and
 // marker; dashed for eraser), plus "Object" for the whole-stroke eraser.
-// One tap picks tool + size and closes it. Pen and marker rows end with a
+// One tap picks tool + size. It stays open, so you can change color too; a
+// tap anywhere else (or on the tool button) closes it. Pen and marker rows end with a
 // square of their color, which opens the palette.
 const toolMenu = $('#toolMenu');
 
@@ -676,7 +677,7 @@ function buildToolMenu() {
     head.setAttribute('aria-label', TOOL_NAMES[t]);
     head.addEventListener('click', () => {
       tool = t;
-      closePopovers();
+      buildToolMenu();
       save(); updateUI();
     });
     toolMenu.append(head);
@@ -701,7 +702,7 @@ function buildToolMenu() {
       b.addEventListener('click', () => {
         tool = t;
         toolState[t].size = size;
-        closePopovers();
+        buildToolMenu();
         save(); updateUI();
       });
       toolMenu.append(b);
