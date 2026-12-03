@@ -547,11 +547,11 @@ function swatch(color) {
   b.dataset.color = color;
   b.setAttribute('aria-label', color);
   // On pointerdown, not click: with the iOS picker open, a tap's click can get
-  // lost. closePopovers() also closes the picker.
+  // lost. closePalette() also closes the picker.
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     setColor(color);
-    closePopovers();
+    closePalette();
   });
   return b;
 }
@@ -608,7 +608,7 @@ const lighter = shadeButton(1), darker = shadeButton(-1);
 const current = document.createElement('button');
 current.className = 'current';
 current.setAttribute('aria-label', 'Use current color');
-current.addEventListener('click', () => { setColor(toolState[paletteTool].color); closePopovers(); });
+current.addEventListener('click', () => { setColor(toolState[paletteTool].color); closePalette(); });
 side.append(lighter, current, darker);
 
 function hexToHsl(hex) {
@@ -651,10 +651,16 @@ function renderRecents() {
   updateUI();
 }
 
+// Closes just the palette (and the native picker), back to the tool menu.
+function closePalette() {
+  palette.hidden = true;
+  colorInput.blur();
+}
+
 function closePopovers() {
   const wasOpen = !palette.hidden || !menu.hidden || !toolMenu.hidden;
-  palette.hidden = menu.hidden = toolMenu.hidden = true;
-  colorInput.blur(); // closes the native picker
+  menu.hidden = toolMenu.hidden = true;
+  closePalette();
   return wasOpen;
 }
 
@@ -793,11 +799,15 @@ function openPalette(t) {
 }
 // Only slivers of the tool menu's buttons show behind the palette, so a tap
 // there doesn't press them: it just closes the palette, back to the menu.
+// A swatch closes the palette on pointerdown, so the rest of that tap could
+// land on the menu under it: only clicks whose press began in the menu count.
+// (detail 0 = not a pointer, e.g. the keyboard)
+let pressedInMenu = false;
+document.addEventListener('pointerdown', (e) => { pressedInMenu = toolMenu.contains(e.target); }, true);
 toolMenu.addEventListener('click', (e) => {
-  if (palette.hidden) return;
+  if (palette.hidden && (pressedInMenu || e.detail === 0)) return;
   e.stopPropagation();
-  palette.hidden = true;
-  colorInput.blur();
+  if (pressedInMenu) closePalette();
 }, true);
 
 $('#undoBtn').addEventListener('click', () => { closePopovers(); undo(); });

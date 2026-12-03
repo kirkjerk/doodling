@@ -20,8 +20,8 @@ works offline.
 - **Colors:** a popover from a row's color square. It opens over the tool menu, a bit up and to
   the right; tapping the bit of menu still showing goes back to it.
   Choosing a color switches to that row's tool (looking without choosing doesn't). Tapping a swatch
-  closes both; shading and the native picker leave them open. Left: a lighter button, a big box of the
-  current color (tap it to use it and close), a darker button, and a rainbow swatch that opens the native
+  closes just the palette; shading and the native picker leave it open. Left: a lighter button, a big box of the
+  current color (tap it to use it and close the palette), a darker button, and a rainbow swatch that opens the native
   color picker (starting at the current color). Lighter/darker step HSL lightness by `SHADE_STEP`,
   counted from the color you started at, so stepping back lands on it exactly. Right: MS Paint's
   20 colors, then up to 10 recent colors you drew with, Paint ones included (kept in
