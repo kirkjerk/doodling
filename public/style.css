@@ -113,9 +113,9 @@ body {
 #toolMenu .sz {
   display: block;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+  background: #000;
 }
-#toolMenu .sz.erase { box-shadow: none; border: 2px dashed #666; box-sizing: border-box; }
+#toolMenu .sz.erase { background: none; border: 2px dashed #666; box-sizing: border-box; }
 /* Each row's color: square, so it doesn't read as another size. */
 #toolMenu .color span {
   width: 32px;

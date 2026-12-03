@@ -658,8 +658,8 @@ function closePopovers() {
   return wasOpen;
 }
 
-// Tool menu: a row per tool, a dot per size (pen and marker dots in their
-// colors; eraser dots dashed), plus "Object" for the whole-stroke eraser.
+// Tool menu: a row per tool, a dot per size (black for pen and
+// marker; dashed for eraser), plus "Object" for the whole-stroke eraser.
 // One tap picks tool + size and closes it. Pen and marker rows end with a
 // square of their color, which opens the palette.
 const toolMenu = $('#toolMenu');
@@ -695,7 +695,6 @@ function buildToolMenu() {
         const d = DOT_PX[t][size] + 'px';
         dot.className = 'sz' + (t === 'eraser' ? ' erase' : '');
         dot.style.width = dot.style.height = d;
-        if (t !== 'eraser') dot.style.background = toolState[t].color;
         b.append(dot);
         b.setAttribute('aria-label', `${TOOL_NAMES[t]} size ${size + 1}`);
       }
