@@ -744,6 +744,8 @@ function drawPreview() {
   const pts = squiggle(W, H);
 
   const t = toolState[tool];
+  // White and near-white wouldn't show on the sample's white box, so gray it.
+  cv.style.background = tool !== 'eraser' && hexToHsl(t.color)[2] > 0.9 ? '#999' : '';
   // The object eraser shows the same icon as its spot in the tool menu.
   const objectEraser = tool === 'eraser' && t.size === 'object';
   cv.hidden = objectEraser;
