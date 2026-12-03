@@ -810,6 +810,9 @@ toolMenu.addEventListener('click', (e) => {
   if (pressedInMenu) closePalette();
 }, true);
 
+// Empty parts of the bar (disabled buttons too, see style.css) count as "anywhere else".
+$('#bar').addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) closePopovers(); });
+
 $('#undoBtn').addEventListener('click', () => { closePopovers(); undo(); });
 $('#redoBtn').addEventListener('click', () => { closePopovers(); redo(); });
 $('#sendBtn').addEventListener('click', () => { closePopovers(); sendImage(); });
