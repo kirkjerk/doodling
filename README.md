@@ -15,8 +15,8 @@ works offline.
   one outlined) that switches to that tool at the size it last had; that last size is shown
   with a light box on the other tools' rows. Pen and Marker each keep
   their own color and size. Their rows end with a square of that color.
-  The menu stays open while you pick; a tap anywhere else (or on the tool button) closes it,
-  without drawing.
+  The menu stays open while you pick; a tap anywhere else (or on the tool button) closes it.
+  So does just starting to draw: the stroke counts, but a tap (under `TAP_SLOP`) leaves no mark.
 - **Colors:** a popover from a row's color square. It opens over the tool menu, a bit up and to
   the right; tapping the bit of menu still showing goes back to it.
   Choosing a color switches to that row's tool (looking without choosing doesn't). Tapping a swatch

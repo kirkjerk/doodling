@@ -26,6 +26,7 @@ const PEN_TAPER = 16;      // pen strokes thin out over this many px at each end
 const TAPER_MIN = 0.3;     // ...down to this fraction of full width
 const SMOOTHING = 0.5;     // 0 = raw input; nearer 1 = smoother but lags the pencil
 const MIN_STEP = 1.5;      // ignore input points closer than this (px)
+const TAP_SLOP = 6;        // a press that closes a menu draws only if it moves this far (px)
 const ERASER_R = 12;       // object eraser reach (px)
 const RECENT_MAX = 10;     // recent colors kept (one row of the palette)
 const SHADE_STEP = 0.1;    // lighter/darker buttons move HSL lightness this much
@@ -219,7 +220,7 @@ function drawLive() {
   if (needRedraw) { needRedraw = false; redrawAll(); }
   clear(ctx.hlLive);
   clear(ctx.penLive);
-  if (!active) return;
+  if (!active || active.pending) return;
   if (active.kind === 'draw' && active.stroke.tool !== 'erase') {
     drawStroke(ctx[layerFor(active.stroke) + 'Live'], active.stroke);
   } else if (active.kind === 'draw') {
@@ -254,7 +255,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 const pos = (e) => [round1(e.clientX - rect.left - cx), round1(e.clientY - rect.top - cy)];
 
 stage.addEventListener('pointerdown', (e) => {
-  if (closePopovers()) return; // a tap outside a popover just closes it
+  const closed = closePopovers();
   if (active) return;          // one stroke at a time (ignores a resting palm)
   if (e.pointerType === 'pen' && !prefs.penSeen) {
     prefs.penSeen = true;
@@ -274,13 +275,17 @@ stage.addEventListener('pointerdown', (e) => {
   const t = toolState[tool];
   if (tool === 'eraser' && t.size === 'object') {
     active = { id: e.pointerId, kind: 'erase', last: p, before: strokes, erased: false };
-    eraseAlong(p, p);
+    if (!closed) eraseAlong(p, p);
   } else {
     const stroke = tool === 'eraser'
       ? { tool: 'erase', w: SIZES.eraser[t.size], pts: [p] }
       : { tool, color: t.color, w: SIZES[tool][t.size], pts: [p] };
     active = { id: e.pointerId, kind: 'draw', smooth: [...p], stroke };
   }
+  // If this press closed a menu, it has no effect until it moves: a stroke
+  // draws from where it began, but a plain tap just closes the menu.
+  active.start = p;
+  active.pending = closed;
   scheduleLive();
 });
 
@@ -296,7 +301,9 @@ stage.addEventListener('pointerup', endStroke);
 stage.addEventListener('pointercancel', endStroke);
 
 function addPoint(p) {
+  if (active.pending && dist(p, active.start) >= TAP_SLOP) active.pending = false;
   if (active.kind === 'erase') {
+    if (active.pending) return;
     eraseAlong(active.last, p);
     active.last = p;
     return;
@@ -311,6 +318,7 @@ function addPoint(p) {
 
 function endStroke(e) {
   if (!active || e.pointerId !== active.id) return;
+  if (active.pending) { active = null; return; }
   if (active.kind === 'draw') {
     const pts = active.stroke.pts;
     if (e.type === 'pointerup') {
@@ -667,7 +675,7 @@ function closePopovers() {
 // Tool menu: a row per tool, a dot per size (black for pen and
 // marker; dashed for eraser), plus "Object" for the whole-stroke eraser.
 // One tap picks tool + size. It stays open, so you can change color too; a
-// tap anywhere else (or on the tool button) closes it. Pen and marker rows end with a
+// tap anywhere else (or on the tool button) closes it, and so does drawing. Pen and marker rows end with a
 // square of their color, which opens the palette.
 const toolMenu = $('#toolMenu');
 
