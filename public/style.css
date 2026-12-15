@@ -85,7 +85,7 @@ body {
 #toolMenu {
   left: 8px;
   display: grid;
-  grid-template-columns: auto repeat(5, 48px) auto;
+  grid-template-columns: auto 56px repeat(5, 48px); /* the second column has 8px of margin */
   align-items: center;
   gap: 4px;
 }
@@ -95,7 +95,6 @@ body {
   border: 1px solid #bbb;
   color: #222;
 }
-#toolMenu .head.end { margin: 0; } /* fill's button, at the end of its row */
 #toolMenu .head.current {
   border: 2.5px solid #222;
   background: #f0f0f0;
@@ -117,7 +116,9 @@ body {
   background: #000;
 }
 #toolMenu .sz.erase { background: none; border: 2px dashed #666; box-sizing: border-box; }
-/* Each row's color: square, so it doesn't read as another size. */
+/* The second column: each row's color (square, so it doesn't read as another
+   size) or the eraser's Object mode, set off a little from the sizes. */
+#toolMenu .second { margin-right: 8px; }
 #toolMenu .color span {
   width: 32px;
   height: 32px;
@@ -356,7 +357,7 @@ body.rotating #bar { opacity: 0.4; pointer-events: none; }
   #palette button, #palette .any { width: 30px; height: 30px; }
 
   /* Tool menu: slightly smaller cells */
-  #toolMenu { grid-template-columns: auto repeat(5, 42px) auto; left: 22px; }
+  #toolMenu { grid-template-columns: auto 50px repeat(5, 42px); left: 22px; }
   #toolMenu button { width: 42px; height: 42px; }
 
   #menu { right: 22px; }

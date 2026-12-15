@@ -1029,8 +1029,7 @@ const toolMenu = $('#toolMenu');
 
 const icon = (id) => `<svg class="i"><use href="icons.svg#${id}"/></svg>`;
 
-// A tool's button (a row header; fill's is at the end of its row). Picks the
-// tool at whatever size it had last.
+// A tool's button, heading its row. Picks the tool at whatever size it had last.
 function toolHead(t) {
   const head = document.createElement('button');
   head.className = 'head' + (tool === t ? ' current' : '');
@@ -1047,7 +1046,7 @@ function toolHead(t) {
 // A square of the tool's color, which opens the palette for it.
 function colorSquare(t) {
   const b = document.createElement('button');
-  b.className = 'color';
+  b.className = 'color second';
   b.innerHTML = '<span></span>';
   b.firstChild.style.background = toolState[t].color;
   b.setAttribute('aria-label', TOOL_NAMES[t] + ' color');
@@ -1057,42 +1056,41 @@ function colorSquare(t) {
 
 function buildToolMenu() {
   toolMenu.replaceChildren();
-  for (const t of ['pen', 'marker', 'eraser']) {
+  // Each row: the tool, then its color (where the eraser has Object, its
+  // other way of choosing what it does), then its sizes. Fill has no sizes.
+  for (const t of ['pen', 'marker', 'eraser', 'fill']) {
     toolMenu.append(toolHead(t));
-    const choices = [...SIZES[t].keys()];
-    if (t === 'eraser') choices.push('object');
-    for (const size of choices) {
-      const b = document.createElement('button');
-      // The current tool's size is selected; the other tools' last sizes get a
-      // light box, so you can see what tapping their row header brings back.
-      if (toolState[t].size === size) b.classList.add(tool === t ? 'on' : 'last');
-      if (size === 'object') {
-        b.innerHTML = icon('mouse-pointer-click');
-        b.setAttribute('aria-label', 'Object eraser (whole strokes)');
-      } else {
-        const dot = document.createElement('span');
-        const d = DOT_PX[t][size] + 'px';
-        dot.className = 'sz' + (t === 'eraser' ? ' erase' : '');
-        dot.style.width = dot.style.height = d;
-        b.append(dot);
-        b.setAttribute('aria-label', `${TOOL_NAMES[t]} size ${size + 1}`);
-      }
-      b.addEventListener('click', () => {
-        tool = t;
-        toolState[t].size = size;
-        buildToolMenu();
-        save(); updateUI();
-      });
-      toolMenu.append(b);
-    }
-    if (t !== 'eraser') toolMenu.append(colorSquare(t)); // where the eraser row has Object
+    if (t === 'eraser') toolMenu.append(sizeButton(t, 'object'));
+    else toolMenu.append(colorSquare(t));
+    for (const size of (SIZES[t] || []).keys()) toolMenu.append(sizeButton(t, size));
   }
-  // Fill: last row, its color then the bucket at the right end (no sizes).
-  const gap = document.createElement('span');
-  gap.style.gridColumn = 'span 5';
-  const head = toolHead('fill');
-  head.classList.add('end');
-  toolMenu.append(gap, colorSquare('fill'), head);
+}
+
+// One size (0-4) of a tool, or 'object' for the whole-stroke eraser.
+function sizeButton(t, size) {
+  const b = document.createElement('button');
+  // The current tool's size is selected; the other tools' last sizes get a
+  // light box, so you can see what tapping their row header brings back.
+  if (toolState[t].size === size) b.classList.add(tool === t ? 'on' : 'last');
+  if (size === 'object') {
+    b.classList.add('second');
+    b.innerHTML = icon('mouse-pointer-click');
+    b.setAttribute('aria-label', 'Object eraser (whole strokes)');
+  } else {
+    const dot = document.createElement('span');
+    const d = DOT_PX[t][size] + 'px';
+    dot.className = 'sz' + (t === 'eraser' ? ' erase' : '');
+    dot.style.width = dot.style.height = d;
+    b.append(dot);
+    b.setAttribute('aria-label', `${TOOL_NAMES[t]} size ${size + 1}`);
+  }
+  b.addEventListener('click', () => {
+    tool = t;
+    toolState[t].size = size;
+    buildToolMenu();
+    save(); updateUI();
+  });
+  return b;
 }
 
 $('#toolBtn').addEventListener('click', () => {
