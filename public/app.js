@@ -1131,14 +1131,8 @@ function drawPreview() {
   if (tool === 'eraser') {
     eraserSample(c, W, H, t.size, pts);
   } else if (tool === 'fill') {
-    // A blob of the color, outlined like something drawn and filled in.
-    c.beginPath();
-    c.ellipse(W / 2, H / 2, W / 2 - 8, H / 2 - 6, 0, 0, Math.PI * 2);
-    c.fillStyle = t.color;
-    c.fill();
-    c.lineWidth = 2;
-    c.strokeStyle = '#000';
-    c.stroke();
+    c.fillStyle = t.color; // the whole box, in the fill color
+    c.fillRect(0, 0, W, H);
   } else {
     drawStroke(c, { tool, color: t.color, w: Math.min(SIZES[tool][t.size], H - 6), pts });
   }
