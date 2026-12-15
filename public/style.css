@@ -147,15 +147,17 @@ body {
     linear-gradient(to bottom, rgba(63, 72, 204, 0.3) 1px, transparent 1px);
   background-size: 64px 64px;
 }
+/* The dot it turns around: a bit big, with a halo, so it reads as draggable. */
 #pivot {
   position: absolute;
-  width: 16px;
-  height: 16px;
-  margin: -8px 0 0 -8px;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 3px solid #3F48CC;
+  border: 4px solid #3F48CC;
   background: #fff;
+  box-shadow: 0 0 0 6px rgba(63, 72, 204, 0.18);
   pointer-events: none;
 }
 #rotatePanel {

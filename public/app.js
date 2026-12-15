@@ -28,7 +28,7 @@ const SMOOTHING = 0.5;     // 0 = raw input; nearer 1 = smoother but lags the pe
 const MIN_STEP = 1.5;      // ignore input points closer than this (px)
 const TAP_SLOP = 6;        // a press that closes a menu draws only if it moves this far (px)
 const ERASER_R = 12;       // object eraser reach (px)
-const ROTATE_DEAD = 30;    // rotate mode ignores presses this close to the dot (too twitchy)
+const ROTATE_DEAD = 30;    // in rotate mode, a press this close to the dot moves it (turning there is too twitchy)
 const ROTATE_SNAP = 1.5;   // rotate mode catches at level / quarter turns within this many degrees
 const RECENT_MAX = 10;     // recent colors kept (one row of the palette)
 const SHADE_STEP = 0.1;    // lighter/darker buttons move HSL lightness this much
@@ -116,11 +116,9 @@ function resize() {
 function setView(c) {
   const dpr = window.devicePixelRatio || 1;
   c.setTransform(dpr, 0, 0, dpr, cx * dpr, cy * dpr);
-  if (rot && rot.drawn) {
-    const [px, py] = rot.pivot;
-    c.translate(px, py);
-    c.rotate(rot.drawn);
-    c.translate(-px, -py);
+  if (rot) { // where the drawing's been turned to so far (not counting a turn in progress)
+    c.translate(rot.t[0], rot.t[1]);
+    c.rotate(rot.a);
   }
 }
 
@@ -437,57 +435,59 @@ function clearPage() {
 // ---- Rotate the drawing --------------------------------------------------
 
 // For straightening a drawing done at an angle. Rotate mode turns the whole
-// drawing around its center (the dot) like a dial: press anywhere, and the
-// drawing follows the pencil or finger around. Guide lines stay fixed to the
-// screen to line it up against. While a press moves, the canvases just turn
-// with CSS (smooth, but a bit soft, and nothing past the screen's edge shows);
-// on lift they're redrawn sharp at that angle. Only Done changes the strokes:
-// every point is turned, so lines stay crisp however often it's rotated, and
-// it's one undo step.
-// rot: { pivot: [x, y], raw: angle as dragged, angle: after snapping,
-//        drawn: angle the canvases are drawn at, drag: { id, last } or null }
+// drawing around a dot (it starts at the drawing's center) like a dial: press
+// anywhere, and the drawing follows the pencil or finger around. Press on the
+// dot to drag it somewhere else, then turn around that. Guide lines stay fixed
+// to the screen (lined up on the dot) to line the drawing up against.
+//
+// Turns around different spots add up to one turn plus a shift, kept in
+// rot.a / rot.t (a point goes to R(a)·p + t), so nothing piles up: Done moves
+// every stroke's points just once, as one undo step, and lines stay crisp.
+// While a press turns, the canvases just turn with CSS (smooth, but a bit
+// soft, and nothing past the screen's edge shows); on lift the turn is folded
+// into a / t and they're redrawn sharp.
+// rot: { pivot: [x, y], a, t: [x, y], turn: this press's turn (after snapping),
+//        raw: total angle as dragged, drag: { id, dot: moving the dot?, last, grab } or null }
 const rotatePanel = $('#rotatePanel'), guides = $('#guides'), pivotDot = $('#pivot');
 const TURN = Math.PI * 2;
 
 function startRotate() {
   const b = inkBounds();
   if (!b) { toast('Nothing to rotate yet'); return; }
-  rot = { pivot: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], raw: 0, angle: 0, drawn: 0, drag: null };
+  rot = { pivot: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], a: 0, t: [0, 0], turn: 0, raw: 0, drag: null };
   document.body.classList.add('rotating');
   rotatePanel.hidden = guides.hidden = pivotDot.hidden = false;
   showRotate();
 }
 
 function endRotate(keep) {
-  const { pivot: [px, py], angle } = rot;
+  const { t: [tx, ty] } = rot;
+  const a = rot.a - Math.round(rot.a / TURN) * TURN; // whole turns are no change
   rot = null;
   document.body.classList.remove('rotating');
   rotatePanel.hidden = guides.hidden = pivotDot.hidden = true;
   paper.style.transform = '';
-  const a = angle - Math.round(angle / TURN) * TURN; // whole turns are no change
-  if (keep && Math.abs(a) > 1e-9) {
+  if (keep && (Math.abs(a) > 1e-9 || Math.hypot(tx, ty) > 0.05)) {
     const cos = Math.cos(a), sin = Math.sin(a);
-    const turn = ([x, y]) => [
-      round1(px + (x - px) * cos - (y - py) * sin),
-      round1(py + (x - px) * sin + (y - py) * cos),
-    ];
+    const move = ([x, y]) => [round1(x * cos - y * sin + tx), round1(x * sin + y * cos + ty)];
     pushUndo(strokes);
-    strokes = strokes.map((s) => ({ ...s, pts: s.pts.map(turn) }));
+    strokes = strokes.map((s) => ({ ...s, pts: s.pts.map(move) }));
     save(); updateUI();
   }
   for (const k in ctx) setView(ctx[k]);
   redrawAll();
 }
 
-// Show rot's angle: the canvases turn by CSS for whatever they aren't drawn at.
+// Show the dot, the guides, and the angle; the canvases turn by CSS for
+// whatever this press has turned so far.
 function showRotate() {
   const px = cx + rot.pivot[0], py = cy + rot.pivot[1];
   paper.style.transformOrigin = `${px}px ${py}px`;
-  paper.style.transform = rot.angle === rot.drawn ? '' : `rotate(${rot.angle - rot.drawn}rad)`;
+  paper.style.transform = rot.turn ? `rotate(${rot.turn}rad)` : '';
   pivotDot.style.left = px + 'px';
   pivotDot.style.top = py + 'px';
   guides.style.backgroundPosition = `${px}px ${py}px`; // a grid line through the dot each way
-  const deg = Math.round((((rot.angle * 180) / Math.PI) % 360 + 540) % 360 - 180);
+  const deg = Math.round(((((rot.a + rot.turn) * 180) / Math.PI) % 360 + 540) % 360 - 180);
   $('#rotateDeg').textContent = (deg > 0 ? '↻ ' : deg < 0 ? '↺ ' : '') + Math.abs(deg) + '°';
 }
 
@@ -496,14 +496,24 @@ function rotateDown(e) {
   e.preventDefault();
   stage.setPointerCapture(e.pointerId);
   rect = stage.getBoundingClientRect();
-  rot.drag = { id: e.pointerId, last: null };
-  rotateMove(e);
+  const p = pos(e);
+  // On (or right by) the dot: move it. Turning from there would be too twitchy anyway.
+  const dot = dist(p, rot.pivot) < ROTATE_DEAD;
+  rot.drag = { id: e.pointerId, dot, last: null, grab: [rot.pivot[0] - p[0], rot.pivot[1] - p[1]] };
+  rot.raw = rot.a;
+  if (!dot) rotateMove(e);
 }
 
 function rotateMove(e) {
   const d = rot.drag;
   if (!d || e.pointerId !== d.id) return;
-  const p = pos(e), dx = p[0] - rot.pivot[0], dy = p[1] - rot.pivot[1];
+  const p = pos(e);
+  if (d.dot) {
+    rot.pivot = [p[0] + d.grab[0], p[1] + d.grab[1]];
+    showRotate();
+    return;
+  }
+  const dx = p[0] - rot.pivot[0], dy = p[1] - rot.pivot[1];
   // Right by the dot, a tiny move is a big angle: wait till it's farther out.
   if (Math.hypot(dx, dy) < ROTATE_DEAD) { d.last = null; return; }
   const a = Math.atan2(dy, dx);
@@ -511,17 +521,25 @@ function rotateMove(e) {
   d.last = a;
   // Catch at level and quarter turns (but only while near them: raw keeps going).
   const q = Math.round(rot.raw / (Math.PI / 2)) * (Math.PI / 2);
-  rot.angle = Math.abs(rot.raw - q) < (ROTATE_SNAP * Math.PI) / 180 ? q : rot.raw;
+  const total = Math.abs(rot.raw - q) < (ROTATE_SNAP * Math.PI) / 180 ? q : rot.raw;
+  rot.turn = total - rot.a;
   showRotate();
 }
 
 function rotateUp(e) {
   if (!rot.drag || e.pointerId !== rot.drag.id) return;
   rot.drag = null;
-  // Redraw sharp at the new angle (and show what was past the screen's edge).
-  rot.drawn = rot.angle;
-  for (const k in ctx) setView(ctx[k]);
-  redrawAll();
+  if (rot.turn) {
+    // Fold this press's turn (around the dot) into a / t, and redraw sharp
+    // (which also shows what was past the screen's edge).
+    const cos = Math.cos(rot.turn), sin = Math.sin(rot.turn);
+    const [px, py] = rot.pivot, [tx, ty] = rot.t;
+    rot.t = [px + (tx - px) * cos - (ty - py) * sin, py + (tx - px) * sin + (ty - py) * cos];
+    rot.a += rot.turn;
+    rot.turn = 0;
+    for (const k in ctx) setView(ctx[k]);
+    redrawAll();
+  }
   showRotate();
 }
 

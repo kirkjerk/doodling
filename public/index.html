@@ -25,13 +25,13 @@
         <div id="hlGroup"><canvas id="hl"></canvas><canvas id="hlLive"></canvas></div>
         <canvas id="pen"></canvas><canvas id="penLive"></canvas>
       </div>
-      <!-- Rotate mode: guide lines fixed to the screen, and the dot it turns around. -->
+      <!-- Rotate mode: guide lines fixed to the screen, and the (draggable) dot it turns around. -->
       <div id="guides" hidden></div>
       <div id="pivot" hidden></div>
     </div>
 
     <div id="rotatePanel" class="pop" hidden>
-      <span class="hint">Turn around the dot</span>
+      <span class="hint">Turn around the dot, or drag the dot</span>
       <span id="rotateDeg">0°</span>
       <button id="rotateCancel">Cancel</button>
       <button id="rotateDone" class="done">Done</button>
@@ -74,7 +74,7 @@
       <li><b>Marker</b> always goes under pen lines, and coloring over marker never makes it darker.</li>
       <li><b>Eraser:</b> the dotted sizes rub out like a regular eraser. The pointer removes whole lines at a touch.</li>
       <li><b>Color:</b> the squares in the tool menu, one for pen and one for marker. There are the 20 colors from MS Paint, plus the rainbow for any color at all. Colors you’ve drawn with are kept for next time.</li>
-      <li><b>Rotate drawing</b> (in the ⋯ menu) straightens a drawing done at an angle: press anywhere and move around the dot, like turning a dial, to line it up with the guide lines. It catches at level. Lines stay sharp, and Undo puts it back.</li>
+      <li><b>Rotate drawing</b> (in the ⋯ menu) straightens a drawing done at an angle: press anywhere and move around the dot, like turning a dial, to line it up with the guide lines. Drag the dot itself to turn around a different spot. It catches at level. Lines stay sharp, and Undo puts it back.</li>
       <li><b>Share</b> sends the drawing, cropped with a little margin, to Messages or anywhere else.</li>
       <li>Once a Pencil touches the screen, fingers stop drawing, so a resting palm won’t either. Turn fingers back on in the ⋯ menu.</li>
       <li>Your drawing is saved on this device only. Use <b>Add to Home Screen</b> for a full-screen app that works offline.</li>
