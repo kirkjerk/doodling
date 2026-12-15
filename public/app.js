@@ -20,14 +20,17 @@ const DOT_PX = {
   marker: [8, 14, 22, 30, 40],
   eraser: [8, 13, 20, 30, 40],
 };
-const TOOL_NAMES = { pen: 'Pen', marker: 'Marker', eraser: 'Eraser' };
-const TOOL_ICONS = { pen: 'pen', marker: 'highlighter', eraser: 'eraser' }; // ids in icons.svg
+const TOOL_NAMES = { pen: 'Pen', marker: 'Marker', fill: 'Fill', eraser: 'Eraser' };
+const TOOL_ICONS = { pen: 'pen', marker: 'highlighter', fill: 'paint-bucket', eraser: 'eraser' }; // ids in icons.svg
 const PEN_TAPER = 16;      // pen strokes thin out over this many px at each end
 const TAPER_MIN = 0.3;     // ...down to this fraction of full width
 const SMOOTHING = 0.5;     // 0 = raw input; nearer 1 = smoother but lags the pencil
 const MIN_STEP = 1.5;      // ignore input points closer than this (px)
 const TAP_SLOP = 6;        // a press that closes a menu draws only if it moves this far (px)
 const ERASER_R = 12;       // object eraser reach (px)
+const FILL_TOL = 64;       // fill spreads over pixels this close to the tapped one (0-255 a channel)
+const FILL_GROW = 1;       // fills reach this far (px) under the lines around them, so no white seam shows
+const FILL_SIMPLIFY = 0.7; // a fill's outline may stray this far (canvas px) from the pixels, to keep it small
 const ROTATE_DEAD = 30;    // in rotate mode, a press this close to the dot moves it (turning there is too twitchy)
 const ROTATE_SNAP = 1.5;   // rotate mode catches at level / quarter turns within this many degrees
 const RECENT_MAX = 10;     // recent colors kept (one row of the palette)
@@ -51,6 +54,8 @@ const doc = load(LS_DOC, {});
 // A stroke: { tool: 'pen'|'marker'|'erase', color, w, pts: [[x, y], ...] }.
 // 'erase' is the pixel eraser: drawn in order like the others, but it cuts
 // through both the pen and marker layers instead of adding color.
+// A fill is a stroke too: { tool: 'fill', color, w: 0, pts, rings: [n, ...] },
+// a filled shape whose outline(s) are pts, n points at a time (see Fill).
 // Strokes are never edited after they're made, and every change makes a new
 // `strokes` array, so undo can just keep the old arrays.
 let strokes = doc.strokes || [];
@@ -58,6 +63,7 @@ let tool = doc.tool || 'pen';
 const toolState = {
   pen: { color: '#000000', size: 2 },
   marker: { color: '#FFF200', size: 2 },
+  fill: { color: '#99D9EA' },
   eraser: { size: 'object' }, // 0-4 = area (pixel) eraser sizes, or 'object'
   ...doc.toolState,
 };
@@ -124,7 +130,8 @@ function setView(c) {
 
 // ---- Drawing strokes -----------------------------------------------------
 
-const layerFor = (s) => (s.tool === 'marker' ? 'hl' : 'pen');
+// Marker and fills go on the lower layer, under the pen.
+const layerFor = (s) => (s.tool === 'marker' || s.tool === 'fill' ? 'hl' : 'pen');
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const round1 = (n) => Math.round(n * 10) / 10;
 
@@ -144,7 +151,7 @@ function redrawAll() {
 // Draw a stroke onto its layer; a pixel-erase stroke goes onto both.
 function paint(s, hl, pen) {
   if (s.tool === 'erase') { drawStroke(hl, s); drawStroke(pen, s); }
-  else drawStroke(s.tool === 'marker' ? hl : pen, s);
+  else drawStroke(layerFor(s) === 'hl' ? hl : pen, s);
 }
 
 // Turn the stored points into a smooth curve (Catmull-Rom), sampled every ~1.5px.
@@ -176,6 +183,7 @@ function drawStroke(c, s) {
     c.restore();
     return;
   }
+  if (s.tool === 'fill') { drawFill(c, s); return; }
   const path = densify(s.pts);
   const n = path.length;
   c.fillStyle = c.strokeStyle = s.color;
@@ -235,7 +243,7 @@ function drawLive() {
   if (needRedraw) { needRedraw = false; redrawAll(); }
   clear(ctx.hlLive);
   clear(ctx.penLive);
-  if (!active || active.pending) return;
+  if (!active || active.pending || active.kind === 'fill') return;
   if (active.kind === 'draw' && active.stroke.tool !== 'erase') {
     drawStroke(ctx[layerFor(active.stroke) + 'Live'], active.stroke);
   } else if (active.kind === 'draw') {
@@ -289,7 +297,9 @@ stage.addEventListener('pointerdown', (e) => {
   rect = stage.getBoundingClientRect();
   const p = pos(e);
   const t = toolState[tool];
-  if (tool === 'eraser' && t.size === 'object') {
+  if (tool === 'fill') {
+    active = { id: e.pointerId, kind: 'fill' }; // fills on lift, where it was pressed
+  } else if (tool === 'eraser' && t.size === 'object') {
     active = { id: e.pointerId, kind: 'erase', last: p, before: strokes, erased: false };
     if (!closed) eraseAlong(p, p);
   } else {
@@ -319,6 +329,7 @@ stage.addEventListener('pointercancel', endStroke);
 
 function addPoint(p) {
   if (active.pending && dist(p, active.start) >= TAP_SLOP) active.pending = false;
+  if (active.kind === 'fill') return;
   if (active.kind === 'erase') {
     if (active.pending) return;
     eraseAlong(active.last, p);
@@ -337,7 +348,15 @@ function endStroke(e) {
   if (rot) return rotateUp(e);
   if (!active || e.pointerId !== active.id) return;
   if (active.pending) { active = null; return; }
-  if (active.kind === 'draw') {
+  if (active.kind === 'fill') {
+    const s = makeFill(active.start, toolState.fill.color);
+    if (s) {
+      rememberColor(s.color);
+      pushUndo(strokes);
+      strokes = [...strokes, s];
+      paint(s, ctx.hl, ctx.pen);
+    }
+  } else if (active.kind === 'draw') {
     const pts = active.stroke.pts;
     if (e.type === 'pointerup') {
       const p = pos(e); // end exactly where the pencil lifted
@@ -385,6 +404,7 @@ function hits(s, p) {
   const r = ERASER_R + s.w / 2;
   const b = bbox(s);
   if (p[0] < b[0] - r || p[0] > b[2] + r || p[1] < b[1] - r || p[1] > b[3] + r) return false;
+  if (s.tool === 'fill') return insideFill(s, p);
   const pts = s.pts;
   if (pts.length === 1) return dist(p, pts[0]) <= r;
   for (let i = 0; i < pts.length - 1; i++) if (segDist(p, pts[i], pts[i + 1]) <= r) return true;
@@ -403,6 +423,191 @@ function eraseAlong(a, b) {
     active.erased = true;
     needRedraw = true;
   }
+}
+
+// ---- Fill ----------------------------------------------------------------
+
+// A tap fills the area around it, like Paint's bucket: every pixel that
+// connects to the tapped one (up, down or sideways) and looks about the same
+// color, as the drawing shows on screen. Tapping inside a marker or fill area
+// recolors it.
+//
+// The fill is done on pixels once, then its edge is traced into outlines and
+// kept as a stroke like any other: it rotates, undoes, erases and exports
+// with the rest, stays sharp, and never changes if the lines around it do
+// later. It goes on the marker layer, so it sits under the pen lines, and it
+// reaches a little under them (FILL_GROW), so their soft edges don't leave a
+// pale seam. An area that runs off the screen isn't closed: no fill.
+
+function makeFill(p, color) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = layers.pen.width, H = layers.pen.height;
+  const sx = Math.floor((p[0] + cx) * dpr), sy = Math.floor((p[1] + cy) * dpr);
+  if (sx < 0 || sy < 0 || sx >= W || sy >= H) return null;
+  if (ctx.pen.getImageData(sx, sy, 1, 1).data[3] > 128) {
+    toast('Tap inside a shape, not on a line');
+    return null;
+  }
+  // What the screen shows: marker layer, then pen, on white.
+  const flat = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const fc = flat.getContext('2d', { willReadFrequently: true });
+  fc.fillStyle = '#fff';
+  fc.fillRect(0, 0, W, H);
+  fc.drawImage(layers.hl, 0, 0);
+  fc.drawImage(layers.pen, 0, 0);
+  const px = fc.getImageData(0, 0, W, H).data;
+  // Already this color: nothing to do (and no pointless undo step).
+  const i0 = (sy * W + sx) * 4, n = parseInt(color.slice(1), 16);
+  if (Math.abs(px[i0] - (n >> 16)) + Math.abs(px[i0 + 1] - ((n >> 8) & 255)) + Math.abs(px[i0 + 2] - (n & 255)) < 6) return null;
+
+  const mask = floodMask(px, W, H, sx, sy);
+  if (!mask) { toast('That area isn’t closed, so it would fill everything'); return null; }
+  const rings = traceMask(mask, W, H).map((ring) => simplifyRing(ring, FILL_SIMPLIFY));
+  const pts = [], counts = [];
+  for (const ring of rings) {
+    if (ring.length < 3) continue;
+    for (const [x, y] of ring) pts.push([round1(x / dpr - cx), round1(y / dpr - cy)]);
+    counts.push(ring.length);
+  }
+  if (!counts.length) return null;
+  return { tool: 'fill', color, w: 0, pts, rings: counts };
+}
+
+// Scanline flood fill from (sx, sy) over pixels within FILL_TOL of its color.
+// Returns { bits, x0, y0, x1, y1 } (1 = filled), or null if it reaches the edge.
+function floodMask(px, W, H, sx, sy) {
+  const i0 = (sy * W + sx) * 4;
+  const r0 = px[i0], g0 = px[i0 + 1], b0 = px[i0 + 2];
+  const bits = new Uint8Array(W * H);
+  const same = (j) => {
+    if (bits[j]) return false;
+    const i = j * 4;
+    return Math.abs(px[i] - r0) <= FILL_TOL && Math.abs(px[i + 1] - g0) <= FILL_TOL && Math.abs(px[i + 2] - b0) <= FILL_TOL;
+  };
+  let x0 = sx, x1 = sx, y0 = sy, y1 = sy;
+  const stack = [sx, sy];
+  while (stack.length) {
+    const y = stack.pop(), x = stack.pop();
+    const row = y * W;
+    if (!same(row + x)) continue;
+    let l = x, r = x;
+    while (l > 0 && same(row + l - 1)) l--;
+    while (r < W - 1 && same(row + r + 1)) r++;
+    if (l === 0 || r === W - 1 || y === 0 || y === H - 1) return null; // ran off the screen
+    for (let i = l; i <= r; i++) bits[row + i] = 1;
+    if (l < x0) x0 = l;
+    if (r > x1) x1 = r;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    // Queue each run of fillable pixels just above and below.
+    for (const ny of [y - 1, y + 1]) {
+      const nrow = ny * W;
+      let inRun = false;
+      for (let i = l; i <= r; i++) {
+        const ok = same(nrow + i);
+        if (ok && !inRun) stack.push(i, ny);
+        inRun = ok;
+      }
+    }
+  }
+  return { bits, x0, y0, x1, y1 };
+}
+
+// The edges between filled and unfilled pixels, joined into closed outlines
+// (pixel-corner coordinates). Holes come out as outlines too: drawn with the
+// even-odd rule, they stay unfilled.
+function traceMask({ bits, x0, y0, x1, y1 }, W) {
+  const V = W + 1; // corner (x, y) is y * V + x
+  const next = new Map();
+  const edge = (ax, ay, bx, by) => {
+    const a = ay * V + ax, list = next.get(a);
+    if (list) list.push(by * V + bx); else next.set(a, [by * V + bx]);
+  };
+  const on = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && bits[y * W + x] === 1;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (!on(x, y)) continue;
+      // Clockwise around the pixel, only where it borders the outside.
+      if (!on(x, y - 1)) edge(x, y, x + 1, y);
+      if (!on(x + 1, y)) edge(x + 1, y, x + 1, y + 1);
+      if (!on(x, y + 1)) edge(x + 1, y + 1, x, y + 1);
+      if (!on(x - 1, y)) edge(x, y + 1, x, y);
+    }
+  }
+  const rings = [];
+  for (const start of next.keys()) {
+    while (next.get(start).length) {
+      const ring = [];
+      let v = start;
+      do {
+        ring.push([v % V, Math.floor(v / V)]);
+        v = next.get(v).pop();
+      } while (v !== start);
+      rings.push(ring);
+    }
+  }
+  return rings;
+}
+
+// Fewer points for a closed outline: drop the pixel staircase, keeping its
+// shape within tol (Ramer-Douglas-Peucker, from the point farthest from the first).
+function simplifyRing(ring, tol) {
+  if (ring.length < 4) return ring;
+  let far = 0, best = -1;
+  for (let i = 1; i < ring.length; i++) {
+    const d = dist(ring[0], ring[i]);
+    if (d > best) { best = d; far = i; }
+  }
+  const a = simplifyRun(ring.slice(0, far + 1), tol);
+  const b = simplifyRun([...ring.slice(far), ring[0]], tol);
+  return [...a.slice(0, -1), ...b.slice(0, -1)];
+}
+function simplifyRun(pts, tol) {
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [0, pts.length - 1];
+  while (stack.length) {
+    const j = stack.pop(), i = stack.pop();
+    let worst = 0, at = -1;
+    for (let k = i + 1; k < j; k++) {
+      const d = segDist(pts[k], pts[i], pts[j]);
+      if (d > worst) { worst = d; at = k; }
+    }
+    if (worst > tol) { keep[at] = 1; stack.push(i, at, at, j); }
+  }
+  return pts.filter((_, k) => keep[k]);
+}
+
+// Each outline in turn, as [start, end) indexes into s.pts.
+function* fillRings(s) {
+  let i = 0;
+  for (const n of s.rings) { yield [i, i + n]; i += n; }
+}
+
+function drawFill(c, s) {
+  c.beginPath();
+  for (const [i, j] of fillRings(s)) {
+    c.moveTo(s.pts[i][0], s.pts[i][1]);
+    for (let k = i + 1; k < j; k++) c.lineTo(s.pts[k][0], s.pts[k][1]);
+    c.closePath();
+  }
+  c.fillStyle = c.strokeStyle = s.color;
+  c.fill('evenodd');
+  c.lineWidth = FILL_GROW * 2; // half of it reaches outward, under the lines
+  c.lineJoin = 'round';
+  c.stroke();
+}
+
+// Is p inside the fill (even-odd, like it's drawn)?
+function insideFill(s, [x, y]) {
+  let inside = false;
+  for (const [i, j] of fillRings(s)) {
+    for (let k = i, m = j - 1; k < j; m = k++) {
+      const [ax, ay] = s.pts[k], [bx, by] = s.pts[m];
+      if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    }
+  }
+  return inside;
 }
 
 // ---- Undo ----------------------------------------------------------------
@@ -820,20 +1025,36 @@ const toolMenu = $('#toolMenu');
 
 const icon = (id) => `<svg class="i"><use href="icons.svg#${id}"/></svg>`;
 
+// A tool's button (a row header; fill's is at the end of its row). Picks the
+// tool at whatever size it had last.
+function toolHead(t) {
+  const head = document.createElement('button');
+  head.className = 'head' + (tool === t ? ' current' : '');
+  head.innerHTML = icon(TOOL_ICONS[t]);
+  head.setAttribute('aria-label', TOOL_NAMES[t]);
+  head.addEventListener('click', () => {
+    tool = t;
+    buildToolMenu();
+    save(); updateUI();
+  });
+  return head;
+}
+
+// A square of the tool's color, which opens the palette for it.
+function colorSquare(t) {
+  const b = document.createElement('button');
+  b.className = 'color';
+  b.innerHTML = '<span></span>';
+  b.firstChild.style.background = toolState[t].color;
+  b.setAttribute('aria-label', TOOL_NAMES[t] + ' color');
+  b.addEventListener('click', () => openPalette(t));
+  return b;
+}
+
 function buildToolMenu() {
   toolMenu.replaceChildren();
   for (const t of ['pen', 'marker', 'eraser']) {
-    // Row header: picks the tool at whatever size it had last.
-    const head = document.createElement('button');
-    head.className = 'head' + (tool === t ? ' current' : '');
-    head.innerHTML = icon(TOOL_ICONS[t]);
-    head.setAttribute('aria-label', TOOL_NAMES[t]);
-    head.addEventListener('click', () => {
-      tool = t;
-      buildToolMenu();
-      save(); updateUI();
-    });
-    toolMenu.append(head);
+    toolMenu.append(toolHead(t));
     const choices = [...SIZES[t].keys()];
     if (t === 'eraser') choices.push('object');
     for (const size of choices) {
@@ -860,16 +1081,14 @@ function buildToolMenu() {
       });
       toolMenu.append(b);
     }
-    if (t !== 'eraser') { // where the eraser row has Object
-      const b = document.createElement('button');
-      b.className = 'color';
-      b.innerHTML = '<span></span>';
-      b.firstChild.style.background = toolState[t].color;
-      b.setAttribute('aria-label', TOOL_NAMES[t] + ' color');
-      b.addEventListener('click', () => openPalette(t));
-      toolMenu.append(b);
-    }
+    if (t !== 'eraser') toolMenu.append(colorSquare(t)); // where the eraser row has Object
   }
+  // Fill: last row, its color then the bucket at the right end (no sizes).
+  const gap = document.createElement('span');
+  gap.style.gridColumn = 'span 5';
+  const head = toolHead('fill');
+  head.classList.add('end');
+  toolMenu.append(gap, colorSquare('fill'), head);
 }
 
 $('#toolBtn').addEventListener('click', () => {
@@ -907,6 +1126,15 @@ function drawPreview() {
 
   if (tool === 'eraser') {
     eraserSample(c, W, H, t.size, pts);
+  } else if (tool === 'fill') {
+    // A blob of the color, outlined like something drawn and filled in.
+    c.beginPath();
+    c.ellipse(W / 2, H / 2, W / 2 - 8, H / 2 - 6, 0, 0, Math.PI * 2);
+    c.fillStyle = t.color;
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = '#000';
+    c.stroke();
   } else {
     drawStroke(c, { tool, color: t.color, w: Math.min(SIZES[tool][t.size], H - 6), pts });
   }
