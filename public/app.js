@@ -298,11 +298,12 @@ stage.addEventListener('pointerdown', (e) => {
   rect = stage.getBoundingClientRect();
   const p = pos(e);
   const t = toolState[tool];
+  // Fill and the object eraser work with a tap, and a tap can't leave a stray
+  // mark with them, so the tap that closes the tool menu (just after picking
+  // the tool) works too. Closing the ⋯ menu doesn't.
+  if (toolMenuOpen && (tool === 'fill' || (tool === 'eraser' && t.size === 'object'))) closed = false;
   if (tool === 'fill') {
     active = { id: e.pointerId, kind: 'fill' }; // fills on lift, where it was pressed
-    // A fill is always a tap, so the tap that closes the tool menu (just after
-    // picking the bucket or its color) fills too. Closing the ⋯ menu doesn't.
-    if (toolMenuOpen) closed = false;
   } else if (tool === 'eraser' && t.size === 'object') {
     active = { id: e.pointerId, kind: 'erase', last: p, before: strokes, erased: false };
     if (!closed) eraseAlong(p, p);
