@@ -279,7 +279,8 @@ const pos = (e) => [round1(e.clientX - rect.left - cx), round1(e.clientY - rect.
 
 stage.addEventListener('pointerdown', (e) => {
   if (rot) return rotateDown(e);
-  const closed = closePopovers();
+  const toolMenuOpen = !toolMenu.hidden || !palette.hidden;
+  let closed = closePopovers();
   if (active) return;          // one stroke at a time (ignores a resting palm)
   if (e.pointerType === 'pen' && !prefs.penSeen) {
     prefs.penSeen = true;
@@ -299,6 +300,9 @@ stage.addEventListener('pointerdown', (e) => {
   const t = toolState[tool];
   if (tool === 'fill') {
     active = { id: e.pointerId, kind: 'fill' }; // fills on lift, where it was pressed
+    // A fill is always a tap, so the tap that closes the tool menu (just after
+    // picking the bucket or its color) fills too. Closing the ⋯ menu doesn't.
+    if (toolMenuOpen) closed = false;
   } else if (tool === 'eraser' && t.size === 'object') {
     active = { id: e.pointerId, kind: 'erase', last: p, before: strokes, erased: false };
     if (!closed) eraseAlong(p, p);
