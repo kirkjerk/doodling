@@ -28,6 +28,8 @@ const SMOOTHING = 0.5;     // 0 = raw input; nearer 1 = smoother but lags the pe
 const MIN_STEP = 1.5;      // ignore input points closer than this (px)
 const TAP_SLOP = 6;        // a press that closes a menu draws only if it moves this far (px)
 const ERASER_R = 12;       // object eraser reach (px)
+const ROTATE_DEAD = 30;    // rotate mode ignores presses this close to the dot (too twitchy)
+const ROTATE_SNAP = 1.5;   // rotate mode catches at level / quarter turns within this many degrees
 const RECENT_MAX = 10;     // recent colors kept (one row of the palette)
 const SHADE_STEP = 0.1;    // lighter/darker buttons move HSL lightness this much
 const EXPORT_PAD = 24;     // white margin around the cropped image (px)
@@ -68,12 +70,14 @@ if (prefs.tentative) { // older versions put picked-but-unused colors in the rec
 let undoStack = [];
 let redoStack = [];
 let active = null;        // the stroke or erase in progress
+let rot = null;           // rotate mode, when it's on (see "Rotate the drawing")
 let needRedraw = false;
 
 // ---- DOM -----------------------------------------------------------------
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
+const paper = $('#paper');
 const layers = { hl: $('#hl'), hlLive: $('#hlLive'), pen: $('#pen'), penLive: $('#penLive') };
 const ctx = {};
 for (const k in layers) ctx[k] = layers[k].getContext('2d');
@@ -100,11 +104,24 @@ function resize() {
   for (const k in layers) {
     layers[k].width = Math.round(rect.width * dpr);
     layers[k].height = Math.round(rect.height * dpr);
-    ctx[k].setTransform(dpr, 0, 0, dpr, cx * dpr, cy * dpr);
+    setView(ctx[k]);
   }
   redrawAll();
   drawLive();
   drawPreview(); // the bar's sample may have changed width
+  if (rot) showRotate();
+}
+
+// Canvas coordinates: CSS px from the center, turned by rotate mode's angle if it's on.
+function setView(c) {
+  const dpr = window.devicePixelRatio || 1;
+  c.setTransform(dpr, 0, 0, dpr, cx * dpr, cy * dpr);
+  if (rot && rot.drawn) {
+    const [px, py] = rot.pivot;
+    c.translate(px, py);
+    c.rotate(rot.drawn);
+    c.translate(-px, -py);
+  }
 }
 
 // ---- Drawing strokes -----------------------------------------------------
@@ -255,6 +272,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 const pos = (e) => [round1(e.clientX - rect.left - cx), round1(e.clientY - rect.top - cy)];
 
 stage.addEventListener('pointerdown', (e) => {
+  if (rot) return rotateDown(e);
   const closed = closePopovers();
   if (active) return;          // one stroke at a time (ignores a resting palm)
   if (e.pointerType === 'pen' && !prefs.penSeen) {
@@ -290,6 +308,7 @@ stage.addEventListener('pointerdown', (e) => {
 });
 
 stage.addEventListener('pointermove', (e) => {
+  if (rot) return rotateMove(e);
   if (!active || e.pointerId !== active.id) return;
   // The Pencil reports far more often than once per frame; get all of it.
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
@@ -317,6 +336,7 @@ function addPoint(p) {
 }
 
 function endStroke(e) {
+  if (rot) return rotateUp(e);
   if (!active || e.pointerId !== active.id) return;
   if (active.pending) { active = null; return; }
   if (active.kind === 'draw') {
@@ -395,13 +415,13 @@ function pushUndo(before) {
   redoStack = [];
 }
 function undo() {
-  if (active || !undoStack.length) return;
+  if (active || rot || !undoStack.length) return;
   redoStack.push(strokes);
   strokes = undoStack.pop();
   redrawAll(); save(); updateUI();
 }
 function redo() {
-  if (active || !redoStack.length) return;
+  if (active || rot || !redoStack.length) return;
   undoStack.push(strokes);
   strokes = redoStack.pop();
   redrawAll(); save(); updateUI();
@@ -414,9 +434,104 @@ function clearPage() {
   toast('Cleared. (Undo brings it back.)');
 }
 
+// ---- Rotate the drawing --------------------------------------------------
+
+// For straightening a drawing done at an angle. Rotate mode turns the whole
+// drawing around its center (the dot) like a dial: press anywhere, and the
+// drawing follows the pencil or finger around. Guide lines stay fixed to the
+// screen to line it up against. While a press moves, the canvases just turn
+// with CSS (smooth, but a bit soft, and nothing past the screen's edge shows);
+// on lift they're redrawn sharp at that angle. Only Done changes the strokes:
+// every point is turned, so lines stay crisp however often it's rotated, and
+// it's one undo step.
+// rot: { pivot: [x, y], raw: angle as dragged, angle: after snapping,
+//        drawn: angle the canvases are drawn at, drag: { id, last } or null }
+const rotatePanel = $('#rotatePanel'), guides = $('#guides'), pivotDot = $('#pivot');
+const TURN = Math.PI * 2;
+
+function startRotate() {
+  const b = inkBounds();
+  if (!b) { toast('Nothing to rotate yet'); return; }
+  rot = { pivot: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], raw: 0, angle: 0, drawn: 0, drag: null };
+  document.body.classList.add('rotating');
+  rotatePanel.hidden = guides.hidden = pivotDot.hidden = false;
+  showRotate();
+}
+
+function endRotate(keep) {
+  const { pivot: [px, py], angle } = rot;
+  rot = null;
+  document.body.classList.remove('rotating');
+  rotatePanel.hidden = guides.hidden = pivotDot.hidden = true;
+  paper.style.transform = '';
+  const a = angle - Math.round(angle / TURN) * TURN; // whole turns are no change
+  if (keep && Math.abs(a) > 1e-9) {
+    const cos = Math.cos(a), sin = Math.sin(a);
+    const turn = ([x, y]) => [
+      round1(px + (x - px) * cos - (y - py) * sin),
+      round1(py + (x - px) * sin + (y - py) * cos),
+    ];
+    pushUndo(strokes);
+    strokes = strokes.map((s) => ({ ...s, pts: s.pts.map(turn) }));
+    save(); updateUI();
+  }
+  for (const k in ctx) setView(ctx[k]);
+  redrawAll();
+}
+
+// Show rot's angle: the canvases turn by CSS for whatever they aren't drawn at.
+function showRotate() {
+  const px = cx + rot.pivot[0], py = cy + rot.pivot[1];
+  paper.style.transformOrigin = `${px}px ${py}px`;
+  paper.style.transform = rot.angle === rot.drawn ? '' : `rotate(${rot.angle - rot.drawn}rad)`;
+  pivotDot.style.left = px + 'px';
+  pivotDot.style.top = py + 'px';
+  guides.style.backgroundPosition = `${px}px ${py}px`; // a grid line through the dot each way
+  const deg = Math.round((((rot.angle * 180) / Math.PI) % 360 + 540) % 360 - 180);
+  $('#rotateDeg').textContent = (deg > 0 ? '↻ ' : deg < 0 ? '↺ ' : '') + Math.abs(deg) + '°';
+}
+
+function rotateDown(e) {
+  if (rot.drag) return; // one finger at a time
+  e.preventDefault();
+  stage.setPointerCapture(e.pointerId);
+  rect = stage.getBoundingClientRect();
+  rot.drag = { id: e.pointerId, last: null };
+  rotateMove(e);
+}
+
+function rotateMove(e) {
+  const d = rot.drag;
+  if (!d || e.pointerId !== d.id) return;
+  const p = pos(e), dx = p[0] - rot.pivot[0], dy = p[1] - rot.pivot[1];
+  // Right by the dot, a tiny move is a big angle: wait till it's farther out.
+  if (Math.hypot(dx, dy) < ROTATE_DEAD) { d.last = null; return; }
+  const a = Math.atan2(dy, dx);
+  if (d.last !== null) rot.raw += a - d.last - Math.round((a - d.last) / TURN) * TURN; // across ±180°
+  d.last = a;
+  // Catch at level and quarter turns (but only while near them: raw keeps going).
+  const q = Math.round(rot.raw / (Math.PI / 2)) * (Math.PI / 2);
+  rot.angle = Math.abs(rot.raw - q) < (ROTATE_SNAP * Math.PI) / 180 ? q : rot.raw;
+  showRotate();
+}
+
+function rotateUp(e) {
+  if (!rot.drag || e.pointerId !== rot.drag.id) return;
+  rot.drag = null;
+  // Redraw sharp at the new angle (and show what was past the screen's edge).
+  rot.drawn = rot.angle;
+  for (const k in ctx) setView(ctx[k]);
+  redrawAll();
+  showRotate();
+}
+
+$('#rotateDone').addEventListener('click', () => endRotate(true));
+$('#rotateCancel').addEventListener('click', () => endRotate(false));
+
 // ---- Export: cropped PNG on white ----------------------------------------
 
-function exportCanvas() {
+// The box around all the ink (strokes' width included), or null if there's none.
+function inkBounds() {
   const inked = strokes.filter((s) => s.tool !== 'erase');
   if (!inked.length) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -425,7 +540,13 @@ function exportCanvas() {
     x0 = Math.min(x0, b[0] - h); y0 = Math.min(y0, b[1] - h);
     x1 = Math.max(x1, b[2] + h); y1 = Math.max(y1, b[3] + h);
   }
-  x0 -= EXPORT_PAD; y0 -= EXPORT_PAD; x1 += EXPORT_PAD; y1 += EXPORT_PAD;
+  return [x0, y0, x1, y1];
+}
+
+function exportCanvas() {
+  const ink = inkBounds();
+  if (!ink) return null;
+  const x0 = ink[0] - EXPORT_PAD, y0 = ink[1] - EXPORT_PAD, x1 = ink[2] + EXPORT_PAD, y1 = ink[3] + EXPORT_PAD;
 
   const W = Math.ceil((x1 - x0) * EXPORT_SCALE), H = Math.ceil((y1 - y0) * EXPORT_SCALE);
   const mk = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
@@ -839,6 +960,7 @@ $('#saveBtn').addEventListener('click', () => {
   const f = imageFile();
   if (f) downloadFile(f);
 });
+$('#rotateBtn').addEventListener('click', () => { closePopovers(); startRotate(); });
 $('#clearBtn').addEventListener('click', () => { closePopovers(); clearPage(); });
 $('#fingerChk').addEventListener('change', (e) => {
   prefs.fingerDraws = e.target.checked;

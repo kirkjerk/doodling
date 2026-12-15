@@ -130,10 +130,54 @@ body {
   flex: 1;
   position: relative;
 }
-#stage, #hlGroup {
+#stage, #paper, #hlGroup {
   position: absolute;
   inset: 0;
 }
+#stage { overflow: hidden; } /* a turning drawing can't spill onto the bar */
+
+/* ---- rotate mode ---- */
+/* Guide lines, fixed to the screen; JS lines the grid up on the dot. */
+#guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(63, 72, 204, 0.3) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(63, 72, 204, 0.3) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+#pivot {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid #3F48CC;
+  background: #fff;
+  pointer-events: none;
+}
+#rotatePanel {
+  top: 12px;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+#rotatePanel .hint { color: #555; font-size: 14px; margin-left: 4px; }
+#rotateDeg {
+  min-width: 3.5em;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#rotatePanel button { border-color: #bbb; }
+#rotatePanel button.done { background: #3F48CC; border-color: #3F48CC; color: #fff; font-weight: 600; }
+body.rotating #bar { opacity: 0.4; pointer-events: none; }
 #stage canvas {
   position: absolute;
   inset: 0;
@@ -313,6 +357,8 @@ body {
   #toolMenu button { width: 42px; height: 42px; }
 
   #menu { right: 22px; }
+
+  #rotatePanel .hint { display: none; }
 }
 
 /* Staging copy (kirk.is/staging/...): an orange stripe so it's never mistaken for live. */
