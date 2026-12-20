@@ -7,7 +7,7 @@ It's a static page in plain HTML, CSS and JavaScript, with no framework, no buil
 no server code. Add it to the iPad home screen and it runs full-screen, like an app, and
 works offline.
 
-## What it does (as of 2026-12-15)
+## What it does (as of 2026-12-20)
 
 - **Tool button (lower left):** the current tool's icon plus a sample of what it would draw.
   Tapping it opens a menu with a row each for Pen, Marker and Eraser. Each row is: the tool
@@ -42,7 +42,10 @@ works offline.
   lift they're redrawn sharp. Done moves every stroke's points once (one undo step); Cancel
   leaves it as it was. Turns around different spots are kept as one turn plus a shift, so
   nothing piles up.
-- **Undo/redo** covers strokes, erasing, rotating and Clear page. Cmd-Z / Shift-Cmd-Z work on desktop.
+- **Move drawing** (⋯ menu): drag anywhere to slide the whole drawing. Same panel, Done/Cancel
+  and single undo step as Rotate. Parts past the screen's edge aren't lost; they show up
+  when you lift.
+- **Undo/redo** covers strokes, erasing, rotating, moving and Clear page. Cmd-Z / Shift-Cmd-Z work on desktop.
 - **Pencil only, once a Pencil is seen.** Until then fingers draw. The first Pencil touch
   switches fingers off, so a resting palm can't draw. The ⋯ menu has a "Fingers draw" toggle.
 - **Share button** (shown only if the browser can share image files): crops to the drawing

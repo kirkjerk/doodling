@@ -72,7 +72,7 @@ if (prefs.tentative) { // older versions put picked-but-unused colors in the rec
 let undoStack = [];
 let redoStack = [];
 let active = null;        // the stroke or erase in progress
-let rot = null;           // rotate mode, when it's on (see "Rotate the drawing")
+let rot = null;           // rotate or move mode, when it's on (see "Rotate or move the drawing")
 let needRedraw = false;
 
 // ---- DOM -----------------------------------------------------------------
@@ -114,11 +114,11 @@ function resize() {
   if (rot) showRotate();
 }
 
-// Canvas coordinates: CSS px from the center, turned by rotate mode's angle if it's on.
+// Canvas coordinates: CSS px from the center, turned / shifted by rotate or move mode if it's on.
 function setView(c) {
   const dpr = window.devicePixelRatio || 1;
   c.setTransform(dpr, 0, 0, dpr, cx * dpr, cy * dpr);
-  if (rot) { // where the drawing's been turned to so far (not counting a turn in progress)
+  if (rot) { // where the drawing's been put so far (not counting a drag in progress)
     c.translate(rot.t[0], rot.t[1]);
     c.rotate(rot.a);
   }
@@ -482,7 +482,7 @@ function clearPage() {
   toast('Cleared. (Undo brings it back.)');
 }
 
-// ---- Rotate the drawing --------------------------------------------------
+// ---- Rotate or move the drawing ------------------------------------------
 
 // For straightening a drawing done at an angle. Rotate mode turns the whole
 // drawing around a dot (it starts at the drawing's center) like a dial: press
@@ -496,17 +496,25 @@ function clearPage() {
 // While a press turns, the canvases just turn with CSS (smooth, but a bit
 // soft, and nothing past the screen's edge shows); on lift the turn is folded
 // into a / t and they're redrawn sharp.
-// rot: { pivot: [x, y], a, t: [x, y], turn: this press's turn (after snapping),
-//        raw: total angle as dragged, drag: { id, dot: moving the dot?, last, grab } or null }
+//
+// Move mode is the same thing minus the turning: the whole drawing follows the
+// drag, with no dot or guides. It shares the panel, Done/Cancel, and a / t.
+//
+// rot: { moving: move mode?, shift: [x, y], this press's move (move mode only),
+//        pivot: [x, y], a, t: [x, y], turn: this press's turn (after snapping),
+//        raw: total angle as dragged, drag: { id, dot: moving the dot?, last, grab } or null
+//        (in move mode, drag: { id, from }) }
 const rotatePanel = $('#rotatePanel'), guides = $('#guides'), pivotDot = $('#pivot');
 const TURN = Math.PI * 2;
 
-function startRotate() {
+function startRotate(moving = false) {
   const b = inkBounds();
-  if (!b) { toast('Nothing to rotate yet'); return; }
-  rot = { pivot: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], a: 0, t: [0, 0], turn: 0, raw: 0, drag: null };
+  if (!b) { toast(`Nothing to ${moving ? 'move' : 'rotate'} yet`); return; }
+  rot = { moving, shift: [0, 0], pivot: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], a: 0, t: [0, 0], turn: 0, raw: 0, drag: null };
   document.body.classList.add('rotating');
-  rotatePanel.hidden = guides.hidden = pivotDot.hidden = false;
+  rotatePanel.hidden = false;
+  guides.hidden = pivotDot.hidden = $('#rotateDeg').hidden = moving;
+  $('#rotateHint').textContent = moving ? 'Drag to move the drawing' : 'Turn around the dot, or drag the dot';
   showRotate();
 }
 
@@ -529,8 +537,12 @@ function endRotate(keep) {
 }
 
 // Show the dot, the guides, and the angle; the canvases turn by CSS for
-// whatever this press has turned so far.
+// whatever this press has turned (or moved) so far.
 function showRotate() {
+  if (rot.moving) {
+    paper.style.transform = `translate(${rot.shift[0]}px, ${rot.shift[1]}px)`;
+    return;
+  }
   const px = cx + rot.pivot[0], py = cy + rot.pivot[1];
   paper.style.transformOrigin = `${px}px ${py}px`;
   paper.style.transform = rot.turn ? `rotate(${rot.turn}rad)` : '';
@@ -547,6 +559,7 @@ function rotateDown(e) {
   stage.setPointerCapture(e.pointerId);
   rect = stage.getBoundingClientRect();
   const p = pos(e);
+  if (rot.moving) { rot.drag = { id: e.pointerId, from: p }; return; }
   // On (or right by) the dot: move it. Turning from there would be too twitchy anyway.
   const dot = dist(p, rot.pivot) < ROTATE_DEAD;
   rot.drag = { id: e.pointerId, dot, last: null, grab: [rot.pivot[0] - p[0], rot.pivot[1] - p[1]] };
@@ -558,6 +571,11 @@ function rotateMove(e) {
   const d = rot.drag;
   if (!d || e.pointerId !== d.id) return;
   const p = pos(e);
+  if (rot.moving) {
+    rot.shift = [p[0] - d.from[0], p[1] - d.from[1]];
+    showRotate();
+    return;
+  }
   if (d.dot) {
     rot.pivot = [p[0] + d.grab[0], p[1] + d.grab[1]];
     showRotate();
@@ -579,7 +597,12 @@ function rotateMove(e) {
 function rotateUp(e) {
   if (!rot.drag || e.pointerId !== rot.drag.id) return;
   rot.drag = null;
-  if (rot.turn) {
+  if (rot.moving) {
+    rot.t = [rot.t[0] + rot.shift[0], rot.t[1] + rot.shift[1]];
+    rot.shift = [0, 0];
+    for (const k in ctx) setView(ctx[k]);
+    redrawAll();
+  } else if (rot.turn) {
     // Fold this press's turn (around the dot) into a / t, and redraw sharp
     // (which also shows what was past the screen's edge).
     const cos = Math.cos(rot.turn), sin = Math.sin(rot.turn);
@@ -1041,6 +1064,7 @@ $('#saveBtn').addEventListener('click', () => {
   if (f) downloadFile(f);
 });
 $('#rotateBtn').addEventListener('click', () => { closePopovers(); startRotate(); });
+$('#moveBtn').addEventListener('click', () => { closePopovers(); startRotate(true); });
 $('#clearBtn').addEventListener('click', () => { closePopovers(); clearPage(); });
 $('#fingerChk').addEventListener('change', (e) => {
   prefs.fingerDraws = e.target.checked;

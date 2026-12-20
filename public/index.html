@@ -17,7 +17,7 @@
 <body>
   <div id="wrap">
     <div id="stage">
-      <!-- #paper holds the canvases, so rotate mode can turn them all at once. -->
+      <!-- #paper holds the canvases, so rotate and move modes can shift them all at once. -->
       <div id="paper">
         <!-- Marker strokes live on their own layer, under the pens. Each marker
              stroke is opaque, in exactly the picked color, so coloring over a
@@ -31,7 +31,7 @@
     </div>
 
     <div id="rotatePanel" class="pop" hidden>
-      <span class="hint">Turn around the dot, or drag the dot</span>
+      <span id="rotateHint" class="hint"></span>
       <span id="rotateDeg">0°</span>
       <button id="rotateCancel">Cancel</button>
       <button id="rotateDone" class="done">Done</button>
@@ -45,6 +45,7 @@
       <button id="copyBtn"><svg class="i"><use href="icons.svg#copy"/></svg>Copy image</button>
       <button id="saveBtn"><svg class="i"><use href="icons.svg#download"/></svg>Download image</button>
       <button id="rotateBtn"><svg class="i"><use href="icons.svg#rotate-cw"/></svg>Rotate drawing</button>
+      <button id="moveBtn"><svg class="i"><use href="icons.svg#move"/></svg>Move drawing</button>
       <label><svg class="i"><use href="icons.svg#hand"/></svg>Fingers draw <input type="checkbox" id="fingerChk"></label>
       <button id="clearBtn" class="danger"><svg class="i"><use href="icons.svg#trash-2"/></svg>Clear page</button>
     </div>
@@ -75,6 +76,7 @@
       <li><b>Eraser:</b> the dotted sizes rub out like a regular eraser. The pointer removes whole lines at a touch.</li>
       <li><b>Color:</b> the squares in the tool menu, one for pen and one for marker. There are the 20 colors from MS Paint, plus the rainbow for any color at all. Colors you’ve drawn with are kept for next time.</li>
       <li><b>Rotate drawing</b> (in the ⋯ menu) straightens a drawing done at an angle: press anywhere and move around the dot, like turning a dial, to line it up with the guide lines. Drag the dot itself to turn around a different spot. It catches at level. Lines stay sharp, and Undo puts it back.</li>
+      <li><b>Move drawing</b> (in the ⋯ menu) slides the whole drawing: drag anywhere.</li>
       <li><b>Share</b> sends the drawing, cropped with a little margin, to Messages or anywhere else.</li>
       <li>Once a Pencil touches the screen, fingers stop drawing, so a resting palm won’t either. Turn fingers back on in the ⋯ menu.</li>
       <li>Your drawing is saved on this device only. Use <b>Add to Home Screen</b> for a full-screen app that works offline.</li>
