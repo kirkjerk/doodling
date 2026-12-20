@@ -1073,13 +1073,6 @@ function squiggle(W, H) {
   return pts;
 }
 
-// Are two colors too close to tell apart?
-function near(a, b) {
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const [p, q] = [rgb(a), rgb(b)];
-  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 80;
-}
-
 // The bar's sample of what the current tool would draw.
 function drawPreview() {
   const cv = $('#toolPreview');
@@ -1091,9 +1084,7 @@ function drawPreview() {
   const pts = squiggle(W, H);
 
   const t = toolState[tool];
-  // The sample's box is the paper color, unless the ink wouldn't show on it.
-  const ink = tool === 'eraser' ? '#999999' : t.color;
-  cv.style.background = [bg, '#999999', '#FFFFFF'].find((c) => !near(c, ink));
+  cv.style.background = bg; // always the real paper, even if the ink barely shows on it
   // The object eraser shows the same icon as its spot in the tool menu.
   const objectEraser = tool === 'eraser' && t.size === 'object';
   cv.hidden = objectEraser;
