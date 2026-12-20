@@ -45,11 +45,14 @@ works offline.
 - **Move drawing** (⋯ menu): drag anywhere to slide the whole drawing. Same panel, Done/Cancel
   and single undo step as Rotate. Parts past the screen's edge aren't lost; they show up
   when you lift.
-- **Paper color** (⋯ menu): ten mostly pale papers plus black, and the rainbow for any color. The
+- **Paper** (⋯ menu): a background color and an optional grid. Colors: ten mostly pale papers plus black, and the rainbow for any color. The
   panel stays open so you can try a few; everything tried in one visit is one undo step.
   It's a background, not ink: the eraser reveals it, Rotate and Move leave it alone, and
-  Share/Copy/Download include it. White is the default, and Clear page goes back to it.
-- **Undo/redo** covers strokes, erasing, rotating, moving, paper color and Clear page. Cmd-Z / Shift-Cmd-Z work on desktop.
+  Share/Copy/Download include it. Plain white is the default, and Clear page goes back to it.
+  The grid comes in three sizes (`GRIDS`), with lines that suit light or dark paper. It's
+  counted from the center, like the strokes, so drawings stay lined up with it when the
+  screen rotates. On graph paper, Rotate drops its guide lines and you use the paper's.
+- **Undo/redo** covers strokes, erasing, rotating, moving, paper changes and Clear page. Cmd-Z / Shift-Cmd-Z work on desktop.
 - **Pencil only, once a Pencil is seen.** Until then fingers draw. The first Pencil touch
   switches fingers off, so a resting palm can't draw. The ⋯ menu has a "Fingers draw" toggle.
 - **Share button** (shown only if the browser can share image files): crops to the drawing
@@ -129,7 +132,6 @@ a symlink to `public/`. There's no data folder or config yet (no server-side sav
 
 - Saving and an archive of past doodles (would need login and server storage).
 - Two-finger tap to undo (Notes does this).
-- Grid / graph paper, as a second row in the Paper panel.
 - Text tool.
 
 ## Credits

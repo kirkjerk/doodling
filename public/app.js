@@ -12,6 +12,9 @@ const PAPERS = {
   White: '#FFFFFF', Cream: '#FBF5E6', Yellow: '#FFF6BF', Peach: '#FFE3D3', Pink: '#FCE1EA', Lavender: '#E9E2F6',
   Blue: '#DDEBF9', Green: '#DDF2E0', Gray: '#E4E4E4', Kraft: '#C9A77C', Black: '#000000',
 };
+// Graph paper: space between lines (px), and the line color on light / dark paper.
+const GRIDS = { None: 0, Small: 16, Medium: 28, Large: 48 };
+const GRID_LINE = { light: 'rgba(60, 100, 190, 0.28)', dark: 'rgba(255, 255, 255, 0.25)' };
 // Stroke widths in CSS px: five per tool, as picked in the tool menu.
 const SIZES = {
   pen: [1.5, 2.5, 4, 7, 12],
@@ -62,6 +65,7 @@ const doc = load(LS_DOC, {});
 // `strokes` array, so undo can just keep the old arrays.
 let strokes = doc.strokes || [];
 let bg = doc.bg || PAPERS.White; // the paper's color
+let grid = doc.grid || 0;        // ...and its grid spacing (0 = plain)
 let tool = TOOL_NAMES[doc.tool] ? doc.tool : 'pen'; // (a save from the fill tool's days may say 'fill')
 const toolState = {
   pen: { color: '#000000', size: 2 },
@@ -75,7 +79,7 @@ if (prefs.tentative) { // older versions put picked-but-unused colors in the rec
   delete prefs.tentative;
 }
 
-let undoStack = [];       // each entry is a whole page: { strokes, bg }
+let undoStack = [];       // each entry is a whole page: { strokes, bg, grid }
 let redoStack = [];
 let active = null;        // the stroke or erase in progress
 let rot = null;           // rotate or move mode, when it's on (see "Rotate or move the drawing")
@@ -116,6 +120,7 @@ function resize() {
   }
   redrawAll();
   drawLive();
+  showPaper(); // the grid is lined up on the center
   drawPreview(); // the bar's sample may have changed width
   if (rot) showRotate();
 }
@@ -463,30 +468,31 @@ function insideFill(s, [x, y]) {
 
 // ---- Undo ----------------------------------------------------------------
 
-function pushUndo(before) { // the strokes as they were; call it before changing bg
-  undoStack.push({ strokes: before, bg });
+function pushUndo(before) { // the strokes as they were; call it before changing the paper
+  undoStack.push({ strokes: before, bg, grid });
   if (undoStack.length > 300) undoStack.shift();
   redoStack = [];
 }
 function undo() {
   if (active || rot || !undoStack.length) return;
-  redoStack.push({ strokes, bg });
-  ({ strokes, bg } = undoStack.pop());
+  redoStack.push({ strokes, bg, grid });
+  ({ strokes, bg, grid } = undoStack.pop());
   paperBefore = null;
   redrawAll(); save(); updateUI();
 }
 function redo() {
   if (active || rot || !redoStack.length) return;
-  undoStack.push({ strokes, bg });
-  ({ strokes, bg } = redoStack.pop());
+  undoStack.push({ strokes, bg, grid });
+  ({ strokes, bg, grid } = redoStack.pop());
   paperBefore = null;
   redrawAll(); save(); updateUI();
 }
-function clearPage() { // a fresh sheet: white paper, too
-  if (!strokes.length && bg === PAPERS.White) return;
+function clearPage() { // a fresh sheet: plain white paper, too
+  if (!strokes.length && bg === PAPERS.White && !grid) return;
   pushUndo(strokes);
   strokes = [];
   bg = PAPERS.White;
+  grid = 0;
   redrawAll(); save(); updateUI();
   toast('Cleared. (Undo brings it back.)');
 }
@@ -522,7 +528,8 @@ function startRotate(moving = false) {
   rot = { moving, shift: [0, 0], pivot: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], a: 0, t: [0, 0], turn: 0, raw: 0, drag: null };
   document.body.classList.add('rotating');
   rotatePanel.hidden = false;
-  guides.hidden = pivotDot.hidden = $('#rotateDeg').hidden = moving;
+  pivotDot.hidden = $('#rotateDeg').hidden = moving;
+  guides.hidden = moving || grid > 0; // graph paper has its own lines to go by
   $('#rotateHint').textContent = moving ? 'Drag to move the drawing' : 'Turn around the dot, or drag the dot';
   showRotate();
 }
@@ -659,6 +666,13 @@ function exportCanvas() {
 
   oc.fillStyle = bg;
   oc.fillRect(0, 0, W, H);
+  if (grid) { // same lines as on screen: 1px, counted from the center
+    oc.setTransform(EXPORT_SCALE, 0, 0, EXPORT_SCALE, -x0 * EXPORT_SCALE, -y0 * EXPORT_SCALE);
+    oc.fillStyle = gridLine();
+    for (let x = Math.floor(x0 / grid) * grid; x < x1; x += grid) oc.fillRect(x, y0, 1, y1 - y0);
+    for (let y = Math.floor(y0 / grid) * grid; y < y1; y += grid) oc.fillRect(x0, y, x1 - x0, 1);
+    oc.setTransform(1, 0, 0, 1, 0, 0);
+  }
   oc.drawImage(hl, 0, 0);
   oc.drawImage(pen, 0, 0);
   return out;
@@ -730,7 +744,7 @@ function save() {
 function saveNow() {
   clearTimeout(saveTimer);
   try {
-    localStorage.setItem(LS_DOC, JSON.stringify({ origin: 'center', strokes, bg, tool, toolState }));
+    localStorage.setItem(LS_DOC, JSON.stringify({ origin: 'center', strokes, bg, grid, tool, toolState }));
   } catch (err) {
     toast('Couldn’t save on this device: ' + err.message);
   }
@@ -879,35 +893,71 @@ const anyColor = rainbow(palette, setColor);
 const colorInput = anyColor.firstChild;
 side.append(anyColor);
 
-// Paper panel (⋯ menu): the background color. It stays open, so you can try a
+// Paper panel (⋯ menu): the background color, and a grid. It stays open, so you can try a
 // few; everything tried in one visit is a single undo step.
 const paperPanel = $('#paperPanel');
-const anyPaper = rainbow(paperPanel, setPaper);
-let paperBefore = null; // the paper color this visit's undo step goes back to, if there's a step
-function setPaper(color) {
-  if (color === bg) return;
+const anyPaper = rainbow(paperPanel, (color) => setPaper(color, grid));
+let paperBefore = null; // the paper ({ bg, grid }) this visit's undo step goes back to, if there's a step
+function setPaper(color, spacing) {
+  if (color === bg && spacing === grid) return;
   if (paperBefore === null) {
-    paperBefore = bg;
+    paperBefore = { bg, grid };
     pushUndo(strokes);
-  } else if (color === paperBefore) { // back where it started: nothing to undo
+  } else if (color === paperBefore.bg && spacing === paperBefore.grid) { // back where it started: nothing to undo
     undoStack.pop();
     paperBefore = null;
   }
   bg = color;
+  grid = spacing;
   save(); updateUI();
 }
-for (const [name, color] of Object.entries(PAPERS)) {
+function paperButton(label, use) {
   const b = document.createElement('button');
-  b.style.background = color;
-  b.dataset.paper = color;
-  b.setAttribute('aria-label', name + ' paper');
+  b.setAttribute('aria-label', label);
   // Closes the iOS picker if it's open. (On pointerdown, as in swatch();
   // click is for the keyboard, and harmless the second time.)
-  b.addEventListener('pointerdown', () => { anyPaper.firstChild.blur(); setPaper(color); });
-  b.addEventListener('click', () => setPaper(color));
+  b.addEventListener('pointerdown', () => { anyPaper.firstChild.blur(); use(); });
+  b.addEventListener('click', use);
+  return b;
+}
+for (const [name, color] of Object.entries(PAPERS)) {
+  const b = paperButton(name + ' paper', () => setPaper(color, grid));
+  b.style.background = color;
+  b.dataset.paper = color;
   $('#papers').append(b);
 }
 $('#papers').append(anyPaper);
+for (const [name, spacing] of Object.entries(GRIDS)) {
+  const b = paperButton(spacing ? name + ' grid' : 'No grid', () => setPaper(bg, spacing));
+  if (!spacing) b.textContent = name;
+  b.dataset.grid = spacing;
+  $('#grids').append(b);
+}
+
+// Put the current paper on an element: the page, or a grid button's sample.
+// x, y: where a pair of grid lines crosses.
+const darkPaper = () => hexToHsl(bg)[2] < 0.5;
+const gridLine = () => GRID_LINE[darkPaper() ? 'dark' : 'light'];
+function paperOn(el, spacing, x, y) {
+  const lines = (dir) => `linear-gradient(to ${dir}, ${gridLine()} 1px, transparent 1px)`;
+  el.style.backgroundColor = bg;
+  el.style.backgroundImage = spacing ? `${lines('right')}, ${lines('bottom')}` : 'none';
+  el.style.backgroundSize = `${spacing}px ${spacing}px`;
+  el.style.backgroundPosition = `${x}px ${y}px`;
+}
+
+function showPaper() {
+  paperOn(stage, grid, Math.round(cx), Math.round(cy)); // whole px, so the lines are crisp
+  stage.classList.toggle('dark', darkPaper());
+  for (const b of $('#papers').querySelectorAll('button')) b.classList.toggle('on', b.dataset.paper === bg);
+  anyPaper.classList.toggle('on', !Object.values(PAPERS).includes(bg));
+  for (const b of $('#grids').children) {
+    const spacing = Number(b.dataset.grid);
+    paperOn(b, spacing, 10, 8);
+    b.style.color = darkPaper() ? '#fff' : '#222';
+    b.classList.toggle('on', spacing === grid);
+  }
+}
 
 function openPaper() {
   paperBefore = null;
@@ -1141,10 +1191,7 @@ addEventListener('keydown', (e) => {
 function updateUI() {
   $('#toolIcon').setAttribute('href', 'icons.svg#' + TOOL_ICONS[tool]);
   $('#toolBtn').setAttribute('aria-label', TOOL_NAMES[tool] + ': tool and size');
-  stage.style.background = bg;
-  stage.classList.toggle('dark', hexToHsl(bg)[2] < 0.5);
-  for (const b of $('#papers').querySelectorAll('button')) b.classList.toggle('on', b.dataset.paper === bg);
-  anyPaper.classList.toggle('on', !Object.values(PAPERS).includes(bg));
+  showPaper();
   drawPreview();
   const color = toolState[paletteTool].color;
   // Outline the matching Paint color, or else the matching recent one.

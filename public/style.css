@@ -274,8 +274,14 @@ body.rotating #bar { opacity: 0.4; pointer-events: none; }
   grid-template-columns: repeat(6, 44px);
   gap: 8px;
 }
-#papers button { height: 44px; padding: 0; border-color: #999; }
-#papers .on { outline: 3px solid #0a64d8; outline-offset: 1px; }
+#grids {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+#paperPanel #papers + .label { margin-top: 12px; }
+#paperPanel button { height: 44px; padding: 0; border-color: #999; }
+#paperPanel .on { outline: 3px solid #0a64d8; outline-offset: 1px; }
 
 #menu {
   right: 8px;
