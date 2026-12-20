@@ -45,8 +45,9 @@ works offline.
 - **Move drawing** (⋯ menu): drag anywhere to slide the whole drawing. Same panel, Done/Cancel
   and single undo step as Rotate. Parts past the screen's edge aren't lost; they show up
   when you lift.
-- **Paper** (⋯ menu): a background color and an optional grid. Colors: ten mostly pale papers plus black, and the rainbow for any color. The
-  panel stays open so you can try a few; everything tried in one visit is one undo step.
+- **Paper** (⋯ menu): a background color and an optional grid. Colors: ten mostly pale papers plus black, and the rainbow for any color.
+  Choosing a color or grid closes the panel; the rainbow picker keeps it open, and everything
+  tried there in one visit is one undo step.
   It's a background, not ink: the eraser reveals it, Rotate and Move leave it alone, and
   Share/Copy/Download include it. Plain white is the default, and Clear page goes back to it.
   The grid comes in three sizes (`GRIDS`), with lines that suit light or dark paper. It's

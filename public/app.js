@@ -893,8 +893,9 @@ const anyColor = rainbow(palette, setColor);
 const colorInput = anyColor.firstChild;
 side.append(anyColor);
 
-// Paper panel (⋯ menu): the background color, and a grid. It stays open, so you can try a
-// few; everything tried in one visit is a single undo step.
+// Paper panel (⋯ menu): the background color, and a grid. Choosing one closes
+// it, except in the rainbow picker, which stays open while you pick; everything
+// tried there in one visit is a single undo step.
 const paperPanel = $('#paperPanel');
 const anyPaper = rainbow(paperPanel, (color) => setPaper(color, grid));
 let paperBefore = null; // the paper ({ bg, grid }) this visit's undo step goes back to, if there's a step
@@ -911,12 +912,12 @@ function setPaper(color, spacing) {
   grid = spacing;
   save(); updateUI();
 }
-function paperButton(label, use) {
+function paperButton(label, choose) {
   const b = document.createElement('button');
+  const use = () => { choose(); closePopovers(); };
   b.setAttribute('aria-label', label);
-  // Closes the iOS picker if it's open. (On pointerdown, as in swatch();
-  // click is for the keyboard, and harmless the second time.)
-  b.addEventListener('pointerdown', () => { anyPaper.firstChild.blur(); use(); });
+  // On pointerdown, as in swatch(); click is for the keyboard, and harmless the second time.
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); use(); });
   b.addEventListener('click', use);
   return b;
 }
