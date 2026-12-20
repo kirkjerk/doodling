@@ -298,15 +298,13 @@ body.rotating #bar { opacity: 0.4; pointer-events: none; }
   gap: 8px;
   padding: 0 10px;
 }
+#menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid #ddd; }
 #menu input { width: 20px; height: 20px; margin: 0 0 0 auto; }
 #menu .i { width: 22px; height: 22px; color: #444; }
 #menu .about {
   font-weight: 700;
   color: #3F48CC;
   white-space: nowrap;
-  border-bottom: 1px solid #ddd;
-  border-radius: 8px 8px 0 0;
-  margin-bottom: 4px;
 }
 
 #menu .about .i { color: #3F48CC; }
