@@ -386,5 +386,12 @@ body.rotating #bar { opacity: 0.4; pointer-events: none; }
   #rotatePanel .hint { display: none; }
 }
 
+/* Short screens (a phone held sideways): the ⋯ menu in two columns, so it fits. */
+@media (max-height: 480px) {
+  #menu { display: grid; grid-template-columns: auto auto; }
+  #menu .about, #menu hr { grid-column: 1 / -1; }
+  #menu button, #menu label { height: 40px; }
+}
+
 /* Staging copy (kirk.is/staging/...): an orange stripe so it's never mistaken for live. */
 body.staging #bar { border-top: 5px solid #FF7F27; }
