@@ -7,6 +7,11 @@ const PALETTE = [
   '#000000', '#7F7F7F', '#880015', '#ED1C24', '#FF7F27', '#FFF200', '#22B14C', '#00A2E8', '#3F48CC', '#A349A4',
   '#FFFFFF', '#C3C3C3', '#B97A57', '#FFAEC9', '#FFC90E', '#EFE4B0', '#B5E61D', '#99D9EA', '#7092BE', '#C8BFE7',
 ];
+// Paper (background) colors: mostly pale, so drawings show up on them.
+const PAPERS = {
+  White: '#FFFFFF', Cream: '#FBF5E6', Yellow: '#FFF6BF', Peach: '#FFE3D3', Pink: '#FCE1EA', Lavender: '#E9E2F6',
+  Blue: '#DDEBF9', Green: '#DDF2E0', Gray: '#E4E4E4', Kraft: '#C9A77C', Black: '#000000',
+};
 // Stroke widths in CSS px: five per tool, as picked in the tool menu.
 const SIZES = {
   pen: [1.5, 2.5, 4, 7, 12],
@@ -56,6 +61,7 @@ const doc = load(LS_DOC, {});
 // Strokes are never edited after they're made, and every change makes a new
 // `strokes` array, so undo can just keep the old arrays.
 let strokes = doc.strokes || [];
+let bg = doc.bg || PAPERS.White; // the paper's color
 let tool = TOOL_NAMES[doc.tool] ? doc.tool : 'pen'; // (a save from the fill tool's days may say 'fill')
 const toolState = {
   pen: { color: '#000000', size: 2 },
@@ -69,7 +75,7 @@ if (prefs.tentative) { // older versions put picked-but-unused colors in the rec
   delete prefs.tentative;
 }
 
-let undoStack = [];
+let undoStack = [];       // each entry is a whole page: { strokes, bg }
 let redoStack = [];
 let active = null;        // the stroke or erase in progress
 let rot = null;           // rotate or move mode, when it's on (see "Rotate or move the drawing")
@@ -457,27 +463,30 @@ function insideFill(s, [x, y]) {
 
 // ---- Undo ----------------------------------------------------------------
 
-function pushUndo(before) {
-  undoStack.push(before);
+function pushUndo(before) { // the strokes as they were; call it before changing bg
+  undoStack.push({ strokes: before, bg });
   if (undoStack.length > 300) undoStack.shift();
   redoStack = [];
 }
 function undo() {
   if (active || rot || !undoStack.length) return;
-  redoStack.push(strokes);
-  strokes = undoStack.pop();
+  redoStack.push({ strokes, bg });
+  ({ strokes, bg } = undoStack.pop());
+  paperBefore = null;
   redrawAll(); save(); updateUI();
 }
 function redo() {
   if (active || rot || !redoStack.length) return;
-  undoStack.push(strokes);
-  strokes = redoStack.pop();
+  undoStack.push({ strokes, bg });
+  ({ strokes, bg } = redoStack.pop());
+  paperBefore = null;
   redrawAll(); save(); updateUI();
 }
-function clearPage() {
-  if (!strokes.length) return;
+function clearPage() { // a fresh sheet: white paper, too
+  if (!strokes.length && bg === PAPERS.White) return;
   pushUndo(strokes);
   strokes = [];
+  bg = PAPERS.White;
   redrawAll(); save(); updateUI();
   toast('Cleared. (Undo brings it back.)');
 }
@@ -619,7 +628,7 @@ function rotateUp(e) {
 $('#rotateDone').addEventListener('click', () => endRotate(true));
 $('#rotateCancel').addEventListener('click', () => endRotate(false));
 
-// ---- Export: cropped PNG on white ----------------------------------------
+// ---- Export: cropped PNG on the paper ----------------------------------------
 
 // The box around all the ink (strokes' width included), or null if there's none.
 function inkBounds() {
@@ -642,13 +651,13 @@ function exportCanvas() {
   const W = Math.ceil((x1 - x0) * EXPORT_SCALE), H = Math.ceil((y1 - y0) * EXPORT_SCALE);
   const mk = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
   // Same layers as on screen: marker and pen drawn separately (so the pixel
-  // eraser can cut through both), then stacked on white.
+  // eraser can cut through both), then stacked on the paper color.
   const out = mk(), hl = mk(), pen = mk();
   const oc = out.getContext('2d'), hc = hl.getContext('2d'), pc = pen.getContext('2d');
   for (const c of [hc, pc]) c.setTransform(EXPORT_SCALE, 0, 0, EXPORT_SCALE, -x0 * EXPORT_SCALE, -y0 * EXPORT_SCALE);
   for (const s of strokes) paint(s, hc, pc);
 
-  oc.fillStyle = '#fff';
+  oc.fillStyle = bg;
   oc.fillRect(0, 0, W, H);
   oc.drawImage(hl, 0, 0);
   oc.drawImage(pen, 0, 0);
@@ -721,7 +730,7 @@ function save() {
 function saveNow() {
   clearTimeout(saveTimer);
   try {
-    localStorage.setItem(LS_DOC, JSON.stringify({ origin: 'center', strokes, tool, toolState }));
+    localStorage.setItem(LS_DOC, JSON.stringify({ origin: 'center', strokes, bg, tool, toolState }));
   } catch (err) {
     toast('Couldn’t save on this device: ' + err.message);
   }
@@ -850,20 +859,61 @@ function hslToHex(h, sat, l) {
 }
 
 // The native picker, as an invisible input over a rainbow swatch, so a tap
-// lands right on it (iOS won't open a picker from a scripted click). It's
+// lands right on it (iOS won't open a picker from a scripted click). Each is
 // built once and never removed or hidden while picking: iOS fires 'change'
 // every time you lift off the spectrum, and hiding the input closes the picker.
-const anyColor = document.createElement('label');
-anyColor.className = 'any';
-anyColor.setAttribute('aria-label', 'Any color');
-const colorInput = document.createElement('input');
-colorInput.type = 'color';
-// A last event can arrive as the picker closes: too late once the palette is gone.
-const pickColor = () => { if (!palette.hidden) setColor(colorInput.value.toUpperCase()); };
-colorInput.addEventListener('input', pickColor);
-colorInput.addEventListener('change', pickColor);
-anyColor.append(colorInput);
+function rainbow(popover, use) {
+  const label = document.createElement('label');
+  label.className = 'any';
+  label.setAttribute('aria-label', 'Any color');
+  const input = document.createElement('input');
+  input.type = 'color';
+  // A last event can arrive as the picker closes: too late once the popover is gone.
+  const pick = () => { if (!popover.hidden) use(input.value.toUpperCase()); };
+  input.addEventListener('input', pick);
+  input.addEventListener('change', pick);
+  label.append(input);
+  return label;
+}
+const anyColor = rainbow(palette, setColor);
+const colorInput = anyColor.firstChild;
 side.append(anyColor);
+
+// Paper panel (⋯ menu): the background color. It stays open, so you can try a
+// few; everything tried in one visit is a single undo step.
+const paperPanel = $('#paperPanel');
+const anyPaper = rainbow(paperPanel, setPaper);
+let paperBefore = null; // the paper color this visit's undo step goes back to, if there's a step
+function setPaper(color) {
+  if (color === bg) return;
+  if (paperBefore === null) {
+    paperBefore = bg;
+    pushUndo(strokes);
+  } else if (color === paperBefore) { // back where it started: nothing to undo
+    undoStack.pop();
+    paperBefore = null;
+  }
+  bg = color;
+  save(); updateUI();
+}
+for (const [name, color] of Object.entries(PAPERS)) {
+  const b = document.createElement('button');
+  b.style.background = color;
+  b.dataset.paper = color;
+  b.setAttribute('aria-label', name + ' paper');
+  // Closes the iOS picker if it's open. (On pointerdown, as in swatch();
+  // click is for the keyboard, and harmless the second time.)
+  b.addEventListener('pointerdown', () => { anyPaper.firstChild.blur(); setPaper(color); });
+  b.addEventListener('click', () => setPaper(color));
+  $('#papers').append(b);
+}
+$('#papers').append(anyPaper);
+
+function openPaper() {
+  paperBefore = null;
+  anyPaper.firstChild.value = bg.toLowerCase();
+  paperPanel.hidden = false;
+}
 
 function renderRecents() {
   const list = prefs.recentColors || [];
@@ -878,8 +928,9 @@ function closePalette() {
 }
 
 function closePopovers() {
-  const wasOpen = !palette.hidden || !menu.hidden || !toolMenu.hidden;
-  menu.hidden = toolMenu.hidden = true;
+  const wasOpen = !palette.hidden || !menu.hidden || !toolMenu.hidden || !paperPanel.hidden;
+  menu.hidden = toolMenu.hidden = paperPanel.hidden = true;
+  anyPaper.firstChild.blur();
   closePalette();
   return wasOpen;
 }
@@ -971,6 +1022,13 @@ function squiggle(W, H) {
   return pts;
 }
 
+// Are two colors too close to tell apart?
+function near(a, b) {
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [p, q] = [rgb(a), rgb(b)];
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 80;
+}
+
 // The bar's sample of what the current tool would draw.
 function drawPreview() {
   const cv = $('#toolPreview');
@@ -982,8 +1040,9 @@ function drawPreview() {
   const pts = squiggle(W, H);
 
   const t = toolState[tool];
-  // White and near-white wouldn't show on the sample's white box, so gray it.
-  cv.style.background = tool !== 'eraser' && hexToHsl(t.color)[2] > 0.9 ? '#999' : '';
+  // The sample's box is the paper color, unless the ink wouldn't show on it.
+  const ink = tool === 'eraser' ? '#999999' : t.color;
+  cv.style.background = [bg, '#999999', '#FFFFFF'].find((c) => !near(c, ink));
   // The object eraser shows the same icon as its spot in the tool menu.
   const objectEraser = tool === 'eraser' && t.size === 'object';
   cv.hidden = objectEraser;
@@ -1065,6 +1124,7 @@ $('#saveBtn').addEventListener('click', () => {
 });
 $('#rotateBtn').addEventListener('click', () => { closePopovers(); startRotate(); });
 $('#moveBtn').addEventListener('click', () => { closePopovers(); startRotate(true); });
+$('#paperBtn').addEventListener('click', () => { closePopovers(); openPaper(); });
 $('#clearBtn').addEventListener('click', () => { closePopovers(); clearPage(); });
 $('#fingerChk').addEventListener('change', (e) => {
   prefs.fingerDraws = e.target.checked;
@@ -1081,6 +1141,10 @@ addEventListener('keydown', (e) => {
 function updateUI() {
   $('#toolIcon').setAttribute('href', 'icons.svg#' + TOOL_ICONS[tool]);
   $('#toolBtn').setAttribute('aria-label', TOOL_NAMES[tool] + ': tool and size');
+  stage.style.background = bg;
+  stage.classList.toggle('dark', hexToHsl(bg)[2] < 0.5);
+  for (const b of $('#papers').querySelectorAll('button')) b.classList.toggle('on', b.dataset.paper === bg);
+  anyPaper.classList.toggle('on', !Object.values(PAPERS).includes(bg));
   drawPreview();
   const color = toolState[paletteTool].color;
   // Outline the matching Paint color, or else the matching recent one.

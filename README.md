@@ -45,11 +45,15 @@ works offline.
 - **Move drawing** (⋯ menu): drag anywhere to slide the whole drawing. Same panel, Done/Cancel
   and single undo step as Rotate. Parts past the screen's edge aren't lost; they show up
   when you lift.
-- **Undo/redo** covers strokes, erasing, rotating, moving and Clear page. Cmd-Z / Shift-Cmd-Z work on desktop.
+- **Paper color** (⋯ menu): ten mostly pale papers plus black, and the rainbow for any color. The
+  panel stays open so you can try a few; everything tried in one visit is one undo step.
+  It's a background, not ink: the eraser reveals it, Rotate and Move leave it alone, and
+  Share/Copy/Download include it. White is the default, and Clear page goes back to it.
+- **Undo/redo** covers strokes, erasing, rotating, moving, paper color and Clear page. Cmd-Z / Shift-Cmd-Z work on desktop.
 - **Pencil only, once a Pencil is seen.** Until then fingers draw. The first Pencil touch
   switches fingers off, so a resting palm can't draw. The ⋯ menu has a "Fingers draw" toggle.
 - **Share button** (shown only if the browser can share image files): crops to the drawing
-  plus padding, renders a 2× PNG on white, and opens the share sheet (e.g. to Messages).
+  plus padding, renders a 2× PNG on the paper color, and opens the share sheet (e.g. to Messages).
   The ⋯ menu also has Copy image and Download image. (In an iOS home-screen app, a download
   shows a full-screen file preview over the app until you close it.)
 - **About:** the top of the ⋯ menu ("kirk.is/doodling") opens a short how-to.
@@ -125,7 +129,8 @@ a symlink to `public/`. There's no data folder or config yet (no server-side sav
 
 - Saving and an archive of past doodles (would need login and server storage).
 - Two-finger tap to undo (Notes does this).
-- Background color, text tool.
+- Grid / graph paper, as a second row in the Paper panel.
+- Text tool.
 
 ## Credits
 
